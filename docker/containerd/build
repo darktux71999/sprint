@@ -1,0 +1,29 @@
+#!/bin/sh -e
+
+# containerd + ctr + containerd-stress + containerd-shim-runc-v2.
+# El shim se enlaza estaticamente contra musl y libseccomp (SHIM_CGO_ENABLED=1).
+export GO111MODULE=on
+export CGO_ENABLED=1
+
+make binaries \
+    BUILDTAGS=seccomp \
+    SHIM_CGO_ENABLED=1 \
+    VERSION="v$2" \
+    REVISION="b7a25261e029d68978bbf290df0a62fc819b3c51"
+
+install -Dm755 bin/containerd             "$1/usr/bin/containerd"
+install -Dm755 bin/containerd-shim-runc-v2 "$1/usr/bin/containerd-shim-runc-v2"
+install -Dm755 bin/ctr                    "$1/usr/bin/ctr"
+install -Dm755 bin/containerd-stress      "$1/usr/bin/containerd-stress"
+
+# Configuracion por defecto. Se genera con el propio binario para que
+# coincida con la version instalada. La ruta CNI se deja preparada aunque
+# Docker no use CNI.
+mkdir -p "$1/etc/containerd"
+./bin/containerd config default |
+    sed 's|/opt/cni/bin|/usr/libexec/cni|g' \
+    > "$1/etc/containerd/config.toml"
+
+mkdir -p "$1/etc/sv/containerd"
+cp -f containerd.run "$1/etc/sv/containerd/run"
+ln -sf /run/runit/supervise.containerd "$1/etc/sv/containerd/supervise"

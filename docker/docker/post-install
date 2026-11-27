@@ -1,0 +1,5 @@
+#!/bin/sh
+
+# Grupo del socket /var/run/docker.sock. No anade usuarios: eso lo decide
+# el administrador (adduser <usuario> docker).
+grep -q '^docker:' /etc/group 2>/dev/null || addgroup -S docker 2>/dev/null || :

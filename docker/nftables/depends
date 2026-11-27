@@ -1,0 +1,7 @@
+make    make
+pkgconf make
+flex    make
+bison   make
+libmnl
+libnftnl
+libedit

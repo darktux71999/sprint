@@ -1,0 +1,5 @@
+go   make
+bash make
+libseccomp
+runc
+certs
