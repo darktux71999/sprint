@@ -1,0 +1,13 @@
+#!/bin/sh -e
+
+# nft(8) para el backend nftables de Docker. mini-gmp evita depender de gmp
+# y basta para el uso que hace dockerd; el CLI usa libedit (ya empaquetado).
+./configure \
+    --prefix=/usr \
+    --sbindir=/usr/bin \
+    --with-mini-gmp \
+    --with-cli=editline \
+    --disable-man-doc
+
+make
+make DESTDIR="$1" install

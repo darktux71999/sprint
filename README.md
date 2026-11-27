@@ -13,6 +13,7 @@ sprint/
 ├── core/       # Sistema base
 ├── extra/      # Usuario, herramientas, libs
 ├── xorg/       # X server, drivers, X11
+├── docker/     # Docker Engine, containerd, runc, plugins
 ├── test/       # Experimental
 └── python/     # Paquetes y librerías Python
 ```
@@ -87,6 +88,7 @@ make DESTDIR="$1" install
 export KISS_PATH="$HOME/proyectos/sprint/core"
 export KISS_PATH="$KISS_PATH:$HOME/proyectos/sprint/extra"
 export KISS_PATH="$KISS_PATH:$HOME/proyectos/sprint/xorg"
+export KISS_PATH="$KISS_PATH:$HOME/proyectos/sprint/docker"
 export KISS_PATH="$KISS_PATH:$HOME/proyectos/sprint/test"
 export KISS_PATH="$KISS_PATH:$HOME/proyectos/sprint/python"
 ```

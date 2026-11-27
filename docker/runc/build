@@ -1,0 +1,9 @@
+#!/bin/sh -e
+
+# runc: runtime OCI de bajo nivel. El Makefile compila con seccomp y
+# urfave_cli_no_docs. Se desactiva el tag libpathrs porque runc 1.5 lo
+# enlaza por cgo contra la biblioteca C pathrs (no empaquetada); sin el tag
+# runc usa su resolucion de rutas Go equivalente.
+make RUNC_BUILDTAGS=-libpathrs
+
+make DESTDIR="$1" PREFIX=/usr BINDIR=/usr/bin install

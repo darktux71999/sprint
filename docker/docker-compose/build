@@ -1,0 +1,11 @@
+#!/bin/sh -e
+
+# Plugin `docker compose` (Compose v2/v5). No hay vendor en el tarball, el
+# build resuelve modulos por red.
+export GO111MODULE=on
+
+go build -trimpath \
+    -ldflags "-s -w -X github.com/docker/compose/v5/internal.Version=v$2" \
+    -o docker-compose ./cmd
+
+install -Dm755 docker-compose "$1/usr/lib/docker/cli-plugins/docker-compose"

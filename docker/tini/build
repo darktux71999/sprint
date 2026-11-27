@@ -1,0 +1,20 @@
+#!/bin/sh -e
+
+# tini: init minimo para contenedores. Se compila a mano en vez de usar su
+# CMakeLists porque ese fichero exige cmake < 3.5, fuerza -Werror y asume
+# glibc. En musl basename() vive en <libgen.h> y el fuente solo incluye
+# <string.h>, de ahi el -include.
+sed -e 's/@tini_VERSION_MAJOR@/0/' \
+    -e 's/@tini_VERSION_MINOR@/19/' \
+    -e 's/@tini_VERSION_PATCH@/0/' \
+    -e 's/@tini_VERSION_GIT@//' \
+    src/tiniConfig.h.in > tiniConfig.h
+
+$CC $CFLAGS -std=gnu99 -I. -include libgen.h $LDFLAGS \
+    -o tini src/tini.c
+
+$CC $CFLAGS -std=gnu99 -I. -include libgen.h $LDFLAGS \
+    -static -o tini-static src/tini.c
+
+install -Dm755 tini        "$1/usr/bin/tini"
+install -Dm755 tini-static "$1/usr/bin/tini-static"

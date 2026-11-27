@@ -1,0 +1,35 @@
+#!/bin/sh -e
+
+# docker CLI. El arbol de docker/cli no trae go.mod: usa vendor.mod y
+# vendor.sum, y los scripts oficiales los enlazan temporalmente.
+ln -sf vendor.mod go.mod
+ln -sf vendor.sum go.sum
+
+export VERSION="$2"
+export GITCOMMIT="c48360f51c53d2029ab6721ad4d012f9e14df846"
+export DISABLE_WARN_OUTSIDE_CONTAINER=1
+
+make dynbinary
+
+# Man pages: se genera go-md2man desde el vendor y se usa como herramienta.
+mkdir -p build/tools
+go build -mod=vendor -o build/tools/go-md2man github.com/cpuguy83/go-md2man/v2
+GO_MD2MAN="$PWD/build/tools/go-md2man" make manpages
+
+install -Dm755 build/docker-linux-amd64 "$1/usr/bin/docker"
+
+install -d "$1/usr/share/bash-completion/completions"
+install -m644 contrib/completion/bash/docker \
+    "$1/usr/share/bash-completion/completions/docker"
+
+install -d "$1/usr/share/fish/vendor_completions.d"
+install -m644 contrib/completion/fish/docker.fish \
+    "$1/usr/share/fish/vendor_completions.d/docker.fish"
+
+install -d "$1/usr/share/zsh/site-functions"
+install -m644 contrib/completion/zsh/_docker \
+    "$1/usr/share/zsh/site-functions/_docker"
+
+install -d "$1/usr/share/man/man1" "$1/usr/share/man/man5"
+install -m644 man/man1/* "$1/usr/share/man/man1/"
+install -m644 man/man5/* "$1/usr/share/man/man5/"

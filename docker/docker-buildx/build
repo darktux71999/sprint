@@ -1,0 +1,10 @@
+#!/bin/sh -e
+
+# Plugin `docker buildx`. El tarball incluye vendor/.
+export GO111MODULE=on
+
+go build -trimpath \
+    -ldflags "-s -w -X github.com/docker/buildx/version.Version=v$2" \
+    -o buildx ./cmd/buildx
+
+install -Dm755 buildx "$1/usr/lib/docker/cli-plugins/docker-buildx"
