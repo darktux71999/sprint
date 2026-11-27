@@ -1,7 +1,7 @@
 #!/bin/sh
 # Delega el controlador memory a darktux para usar cbuild sin root.
-[ -d /sys/fs/cgroup ] || exit 0
-grep -q cgroup2 /proc/mounts 2>/dev/null || exit 0
+[ -d /sys/fs/cgroup ] || return 0
+grep -q cgroup2 /proc/mounts 2>/dev/null || return 0
 
 mkdir -p /sys/fs/cgroup/user
 echo +memory > /sys/fs/cgroup/cgroup.subtree_control 2>/dev/null || true
