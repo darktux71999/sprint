@@ -18,8 +18,8 @@ Paquetes
 | docker           | 29.10.1  | dockerd, docker-proxy y servicio runit     |
 | docker-compose   | 5.8.1    | plugin `docker compose`                    |
 | docker-buildx    | 0.39.1   | plugin `docker buildx`                     |
-| libnftnl         | 1.3.2    | dependencia de nftables (opcional)         |
-| nftables         | 1.1.7    | nft(8) para el backend nftables (opcional) |
+| libnftnl         | 1.3.2    | dependencia de nftables                    |
+| nftables         | 1.1.7    | nft(8) para el backend nftables             |
 
 Orden de construccion
 ---------------------
@@ -56,14 +56,39 @@ dispositivos porque el kernel no tiene BPF:
 
     bpf_prog_query(BPF_CGROUP_DEVICE) failed: bpf: function not implemented
 
-Para tener el Docker completo (overlay2, bridge, límites de memoria):
+Para tener el Docker completo (overlay2, bridge, límites de memoria y cgroup
+v2) se reconstruye el kernel con el fragmento incluido:
 
-    docker/kernel/apply-kernel-config.sh /usr/src/linux-7.3.4
-    make -C /usr/src/linux-7.3.4 -j"$(nproc)" bzImage
-    # instalar el kernel y arrancarlo
+    doas docker/kernel/apply-kernel-config.sh /usr/src/linux-7.3.4
+    doas make -C /usr/src/linux-7.3.4 -j"$(nproc)" bzImage
+    doas docker/kernel/install-kernel.sh /usr/src/linux-7.3.4
 
-Despues de eso se puede borrar `storage-driver`, `bridge`, `iptables`, etc. de
-/etc/docker/daemon.json y desactivar el hook cgroup-v1.
+El instalador deja `/boot/vmlinuz-7.3.4-docker` y anade una entrada
+`/sprint 7.3.4-docker` a Limine sin cambiar la entrada por defecto. Tras
+reiniciar y elegir esa entrada:
+
+    doas docker/kernel/post-reboot.sh
+
+Ese script comprueba que el kernel tiene `CONFIG_CGROUP_BPF`, para OpenClaw y
+dockerd, conserva `/var/lib/docker` como `/var/lib/docker.vfs`, escribe el
+`daemon.json` definitivo:
+
+    {
+        "firewall-backend": "nftables",
+        "log-driver": "json-file",
+        "log-opts": { "max-size": "10m", "max-file": "3" }
+    }
+
+y activa `/etc/sv/docker` en runit. El hook `/etc/rc.d/cgroup-v1.boot` detecta
+`CONFIG_CGROUP_BPF` en el kernel nuevo y monta cgroup v2 automaticamente; en
+el kernel viejo sigue usando cgroup v1. El fragmento tambien habilita
+`OVERLAY_FS`, `VETH`, `BRIDGE`, `BRIDGE_NETFILTER`, `NF_TABLES`, `MEMCG`,
+`USER_NS` y las familias nftables/iptables que Docker necesita.
+
+Nota al cambiar de vfs a overlay2: Docker no migra el almacenamiento entre
+drivers. El script aparta `/var/lib/docker` en vez de borrarlo. Las imagenes
+se vuelven a descargar; el estado de OpenClaw vive en `~/openclaw/state` y
+`~/openclaw/secrets`, no en `/var/lib/docker`, asi que no se pierde.
 
 Servicios
 ---------
@@ -72,8 +97,8 @@ Servicios
     # opcional, si se quiere containerd separado:
     ln -s /etc/sv/containerd /var/service/containerd
 
-dockerd arranca su propio containerd si no encuentra uno en
-/var/run/docker.sock; por eso el servicio docker es suficiente.
+dockerd arranca su propio containerd si no encuentra uno escuchando en
+/run/containerd/containerd.sock; por eso el servicio docker es suficiente.
 
 Grupo docker
 ------------
