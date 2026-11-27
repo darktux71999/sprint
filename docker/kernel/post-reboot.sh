@@ -40,6 +40,7 @@ cat > /etc/docker/daemon.json <<'EOF'
 EOF
 
 ln -sfn /etc/sv/docker /var/service/docker
+sleep 3
 sv start docker 2>/dev/null || :
 
 sleep 2
