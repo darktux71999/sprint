@@ -39,6 +39,10 @@ cat > /etc/docker/daemon.json <<'EOF'
 }
 EOF
 
+# El fichero se aplica en cada arranque via rc.boot; aqui se adelanta para
+# que dockerd pueda crear el bridge en este mismo script.
+sysctl -p /etc/sysctl.d/90-docker.conf 2>/dev/null || :
+
 ln -sfn /etc/sv/docker /var/service/docker
 sleep 3
 sv start docker 2>/dev/null || :

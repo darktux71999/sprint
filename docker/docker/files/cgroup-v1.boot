@@ -6,9 +6,10 @@
 #   controlador devices. Con v2 runc falla en:
 #     bpf_prog_query(BPF_CGROUP_DEVICE) failed: bpf: function not implemented
 #
-# El hook es idempotente y no toca una jerarquia ya montada.
+# rc.boot lo ejecuta con "." (source): usar return, nunca exit, para no
+# abortar el resto de hooks (.boot de teclado, red, etc.).
 
-[ -f /sys/fs/cgroup/cgroup.controllers ] && exit 0
+[ -f /sys/fs/cgroup/cgroup.controllers ] && return 0
 
 has_cgroup_bpf() {
     [ -r /proc/config.gz ] || return 1
@@ -17,19 +18,19 @@ has_cgroup_bpf() {
 
 if has_cgroup_bpf; then
     mountpoint -q /sys/fs/cgroup ||
-        mount -t cgroup2 cgroup2 /sys/fs/cgroup 2>/dev/null || exit 0
+        mount -t cgroup2 cgroup2 /sys/fs/cgroup 2>/dev/null || return 0
 
     for c in cpuset cpu io memory pids; do
         grep -qw "$c" /sys/fs/cgroup/cgroup.controllers 2>/dev/null || continue
         echo "+$c" > /sys/fs/cgroup/cgroup.subtree_control 2>/dev/null || :
     done
-    exit 0
+    return 0
 fi
 
 # Fallback cgroup v1 (kernel sin BPF).
-mountpoint -q /sys/fs/cgroup && exit 0
-[ -d /sys/fs/cgroup ] || exit 0
-mount -t tmpfs -o mode=755 tmpfs /sys/fs/cgroup 2>/dev/null || exit 0
+mountpoint -q /sys/fs/cgroup && return 0
+[ -d /sys/fs/cgroup ] || return 0
+mount -t tmpfs -o mode=755 tmpfs /sys/fs/cgroup 2>/dev/null || return 0
 
 for c in devices cpuacct freezer net_cls perf_event; do
     mkdir -p "/sys/fs/cgroup/$c"
