@@ -19,6 +19,7 @@ install -Dm755 bundles/dynbinary-daemon/docker-proxy "$1/usr/bin/docker-proxy"
 ln -sf tini-static "$1/usr/bin/docker-init"
 
 install -Dm644 daemon.json "$1/etc/docker/daemon.json"
+install -Dm644 90-docker.conf "$1/etc/sysctl.d/90-docker.conf"
 install -Dm755 cgroup-v1.boot "$1/etc/rc.d/cgroup-v1.boot"
 
 mkdir -p "$1/etc/sv/docker"

@@ -50,9 +50,13 @@ Por eso el paquete `docker` instala un daemon.json conservador:
     bridge = none             (sin red bridge; usar --network host)
     iptables / ip6tables = false
 
-y un hook de arranque `/etc/rc.d/cgroup-v1.boot` que monta cgroup v1 con el
-controlador `devices`. Con cgroup v2, runc falla al programar el filtro de
-dispositivos porque el kernel no tiene BPF:
+Tambien instala `/etc/sysctl.d/90-docker.conf` con `net.ipv4.ip_forward=1`
+(necesario para crear el bridge) y un hook de arranque
+`/etc/rc.d/cgroup-v1.boot` que monta cgroup v1 con el controlador `devices`.
+Los hooks de `/etc/rc.d` los ejecuta rc.boot con `.` (source), asi que usan
+`return`, nunca `exit`, para no abortar los hooks que vienen despues (teclado,
+red, etc.). Con cgroup v2, runc falla al programar el filtro de dispositivos
+porque el kernel no tiene BPF:
 
     bpf_prog_query(BPF_CGROUP_DEVICE) failed: bpf: function not implemented
 
