@@ -6,7 +6,6 @@
 # Sin GPU conocida sale sin error para no romper el boot en otra maquina.
 
 TEMP_GLOB="/sys/class/drm/card*/device/hwmon/hwmon*/temp1_input"
-PSTATE_FILE="/sys/kernel/debug/dri/0/pstate"
 INTERVAL=30
 
 # Umbrales de temperatura en miligrados.
@@ -24,7 +23,15 @@ get_temp() {
     done
 }
 
-# La línea del pstate activo termina con '*' ("0f: core 135 MHz ... *").
+# --- nouveau (Kepler, pstate via debugfs) ---
+# La ruta puede ser /sys/kernel/debug/dri/0/pstate o /dri/<pci>/pstate.
+find_pstate_file() {
+    for f in /sys/kernel/debug/dri/0/pstate /sys/kernel/debug/dri/*/pstate; do
+        [ -w "$f" ] && { echo "$f"; return; }
+    done
+}
+
+# La línea del pstate activo termina con '*' (p.ej. "0f: ... AC DC *").
 get_current_pstate() {
     awk '$NF == "*" {v = $1; sub(/:$/, "", v); print v; exit}' "$PSTATE_FILE" 2>/dev/null
 }
@@ -41,8 +48,6 @@ set_pstate() {
 }
 
 # --- amdgpu (Vega 11 Raven) ---
-# power_dpm_force_performance_level admite: auto, low, high, manual.
-# Se resuelve una vez al arrancar: la primera card con ese atributo.
 DPM_FILE=""
 for d in /sys/class/drm/card*/device/power_dpm_force_performance_level; do
     [ -w "$d" ] && { DPM_FILE="$d"; break; }
@@ -64,8 +69,14 @@ set_dpm() {
 }
 
 # Modo: nouveau si hay pstate escribible, amdgpu si hay power_dpm, si no salir.
+PSTATE_FILE=""
 MODE="none"
-[ -w "$PSTATE_FILE" ] && MODE="nouveau"
+# debugfs puede no estar montado; intentar montarlo para nouveau.
+if [ ! -d /sys/kernel/debug/dri ]; then
+    mount -t debugfs debugfs /sys/kernel/debug 2>/dev/null
+fi
+PSTATE_FILE=$(find_pstate_file)
+[ -n "$PSTATE_FILE" ] && MODE="nouveau"
 if [ "$MODE" = "none" ] && [ -n "$DPM_FILE" ]; then
     MODE="amdgpu"
 fi
@@ -73,7 +84,7 @@ if [ "$MODE" = "none" ]; then
     log "gpu-monitor: sin GPU soportada (ni nouveau pstate ni amdgpu dpm), saliendo"
     exit 0
 fi
-log "gpu-monitor: modo $MODE"
+log "gpu-monitor: modo $MODE${PSTATE_FILE:+ ($PSTATE_FILE)}"
 
 while true; do
     temp=$(get_temp)
@@ -104,7 +115,6 @@ while true; do
         # Entre 60 y 75 C: nouveau mantiene (histeresis), amdgpu equilibra.
         [ "$MODE" = "amdgpu" ] && set_dpm "auto"
     fi
-    # Entre 60 y 75 C nouveau mantiene estado actual (histeresis).
 
     sleep "$INTERVAL"
 done
