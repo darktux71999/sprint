@@ -1,0 +1,11 @@
+#!/bin/sh -e
+
+[ -x tailscale ] || {
+    printf 'no encuentro tailscale en %s\n' "$PWD" >&2
+    ls
+    exit 1
+}
+
+mkdir -p "$1/usr/bin"
+install -m755 tailscale  "$1/usr/bin/tailscale"
+install -m755 tailscaled "$1/usr/bin/tailscaled"
