@@ -1,0 +1,10 @@
+libdav1d
+libdrm
+opus
+vulkan-loader
+zlib
+make make
+nasm make
+pkgconf make
+shaderc make
+vulkan-headers make
