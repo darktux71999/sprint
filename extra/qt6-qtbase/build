@@ -1,0 +1,37 @@
+#!/bin/sh -e
+
+for p in lfs64.patch musl-usr-path-hack.patch foortify.patch; do
+    patch -p1 < "$p"
+done
+
+cmake -B build -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DBUILD_WITH_PCH=OFF \
+    -DINSTALL_ARCHDATADIR=lib/qt6 \
+    -DINSTALL_BINDIR=lib/qt6/bin \
+    -DINSTALL_DATADIR=share/qt6 \
+    -DINSTALL_DOCDIR=share/doc/qt6 \
+    -DINSTALL_EXAMPLESDIR=lib/qt6/examples \
+    -DINSTALL_INCLUDEDIR=include/qt6 \
+    -DINSTALL_MKSPECSDIR=lib/qt6/mkspecs \
+    -DINSTALL_PUBLICBINDIR=bin \
+    -DINSTALL_SYSCONFDIR=/etc/xdg \
+    -DINSTALL_TESTSDIR=lib/qt6/tests \
+    -DQT_BUILD_TESTS=OFF \
+    -DQT_FEATURE_cups=OFF \
+    -DQT_FEATURE_journald=OFF \
+    -DQT_FEATURE_libproxy=OFF \
+    -DQT_FEATURE_openssl_linked=ON \
+    -DQT_FEATURE_qmake=ON \
+    -DQT_FEATURE_reduce_relocations=OFF \
+    -DQT_FEATURE_syslog=ON \
+    -DQT_FEATURE_system_sqlite=ON \
+    -DQT_FEATURE_tslib=OFF \
+    -DQT_FEATURE_vulkan=ON \
+    -DQT_FEATURE_wayland=OFF \
+    -DQT_FEATURE_xcb=ON \
+    -DQT_FEATURE_xcb_glx_plugin=ON
+
+cmake --build build -j6
+DESTDIR="$1" cmake --install build
