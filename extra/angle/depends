@@ -1,0 +1,7 @@
+llvm make
+cmake make
+ninja make
+python make
+python-ply make
+mesa
+zlib

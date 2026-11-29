@@ -1,0 +1,4 @@
+#define ANGLE_COMMIT_HASH "d9fc4a372074"
+#define ANGLE_COMMIT_HASH_SIZE 12
+#define ANGLE_COMMIT_DATE "invalid-date"
+#define ANGLE_REVISION 7258

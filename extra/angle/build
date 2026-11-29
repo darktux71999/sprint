@@ -1,0 +1,65 @@
+#!/bin/sh -e
+
+# ANGLE (GL/EGL backend only) built with WebKit's adapted CMake buildsystem.
+# No GN, no Vulkan, no SwiftShader, no D3D/Metal.
+#
+# Recipe contract: installs libEGL_angle / libGLESv2_angle under /usr/lib,
+# headers under /usr/include/angle, and angle.pc with Version: 7258.
+
+recipe_dir=$(dirname "$0")
+files="$recipe_dir/files"
+
+# 1. WebKit/vcpkg CMake buildsystem + shader translator generator.
+cp "$files/CMakeLists.txt" "$files/PlatformLinux.cmake" "$files/linux.cmake" .
+cp "$files/gni-to-cmake.py" .
+cp "$files/unofficial-angle-config.cmake" .
+cp -R "$files/cmake" .
+cp "$files/include-CMakeLists.txt" include/CMakeLists.txt
+
+# 2. Chromium zlib wrapper sources (only these two files are needed; system zlib is linked).
+mkdir -p third_party/zlib/google
+cp "$files/third_party/zlib/google/compression_utils_portable.h" \
+   "$files/third_party/zlib/google/compression_utils_portable.cc" \
+   third_party/zlib/google/
+
+# 3. Generated version headers (pinned commit d9fc4a372074 / revision 7258).
+cp "$files/angle_commit.h" .
+mkdir -p src/common
+cp "$files/angle_commit.h" src/common/angle_commit.h
+cp "$files/ANGLEShaderProgramVersion.h" .
+cp "$files/ANGLEShaderProgramVersion.h" src/common/ANGLEShaderProgramVersion.h
+
+# 4. Convert GN build files to CMake (requires python-ply).
+python3 gni-to-cmake.py src/compiler.gni Compiler.cmake
+python3 gni-to-cmake.py src/libGLESv2.gni GLESv2.cmake
+python3 gni-to-cmake.py src/libANGLE/renderer/d3d/BUILD.gn D3D.cmake --prepend src/libANGLE/renderer/d3d/
+python3 gni-to-cmake.py src/libANGLE/renderer/gl/BUILD.gn GL.cmake --prepend src/libANGLE/renderer/gl/
+python3 gni-to-cmake.py src/libANGLE/renderer/metal/BUILD.gn Metal.cmake --prepend src/libANGLE/renderer/metal/
+
+# 5. Configure and build.
+cmake -B build -S . -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DPORT=Linux \
+    -DANGLE_IS_64_BIT_CPU=1 \
+    -DBUILD_SHARED_LIBS=ON \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_C_COMPILER=clang \
+    -DCMAKE_CXX_COMPILER=clang++ \
+    -DPYTHON_EXECUTABLE="$(command -v python3)"
+
+DESTDIR="$1" cmake --build build --target install
+
+# 6. The vendored vcpkg install rules drop the Khronos base headers from
+#    include/angle (they assume egl-registry/opengl-registry ports provide
+#    them). Install the complete generated header tree so -I/usr/include/angle
+#    is self-contained.
+mkdir -p "$1/usr/include/angle"
+cp -R build/ANGLE/headers/. "$1/usr/include/angle/"
+
+# 7. Drop the duplicate EGL extension header: mesa ships its own copy of
+#    /usr/include/EGL/eglext_angle.h and KISS would register a file conflict.
+#    ANGLE's complete header set stays in /usr/include/angle.
+rm -f "$1/usr/include/EGL/eglext_angle.h"
+
+# 8. pkg-config contract used by Ladybird (pkg_check_modules(angle REQUIRED)).
+install -Dm644 "$files/angle.pc" "$1/usr/lib/pkgconfig/angle.pc"

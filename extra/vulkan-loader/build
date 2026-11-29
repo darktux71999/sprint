@@ -10,3 +10,10 @@ cmake -B build \
 
 cmake --build   build
 cmake --install build
+
+# KISS installs the loader and the headers as separate packages and the loader
+# only ships VulkanLoaderConfig.cmake. Provide the standard VulkanConfig.cmake
+# so find_package(Vulkan) works (Ladybird/Skia require it).
+recipe_dir=$(dirname "$0")
+install -Dm644 "$recipe_dir/files/VulkanConfig.cmake" \
+    "$1/usr/lib/cmake/Vulkan/VulkanConfig.cmake"
