@@ -1,0 +1,11 @@
+llvm-libc
+
+Header-only subset of LLVM libc: the math functions (double sinh, cosh and
+tanh) that libc++ does not provide on musl. No code is built; only the headers
+of llvm-project/libc are installed under /usr/include/llvm-libc.
+
+Pinned to llvm-project commit e54169423e7ee5d8b41c2f1b6f7a59000c901ee0,
+the same commit Ladybird uses in its vcpkg overlay port.
+
+Homepage: https://libc.llvm.org/
+License: Apache-2.0 WITH LLVM-exception
