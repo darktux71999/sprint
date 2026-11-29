@@ -1,0 +1,13 @@
+#!/bin/sh -e
+
+recipe_dir=$(dirname "$0")
+
+# Install both spellings: <vk_mem_alloc.h> (upstream default) and
+# <vulkan/vk_mem_alloc.h> (what Skia/Ladybird-style consumers expect).
+install -Dm644 include/vk_mem_alloc.h "$1/usr/include/vulkan/vk_mem_alloc.h"
+install -Dm644 include/vk_mem_alloc.h "$1/usr/include/vk_mem_alloc.h"
+install -Dm644 "$recipe_dir/files/VulkanMemoryAllocatorConfig.cmake" \
+    "$1/usr/lib/cmake/VulkanMemoryAllocator/VulkanMemoryAllocatorConfig.cmake"
+install -Dm644 "$recipe_dir/files/VulkanMemoryAllocatorConfigVersion.cmake" \
+    "$1/usr/lib/cmake/VulkanMemoryAllocator/VulkanMemoryAllocatorConfigVersion.cmake"
+install -Dm644 "$recipe_dir/files/vma.pc" "$1/usr/lib/pkgconfig/vma.pc"
