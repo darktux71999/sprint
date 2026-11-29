@@ -1,0 +1,7 @@
+simdutf
+
+Unicode validation/conversion routines using SIMD instructions.
+SIMD-accelerated UTF-8/UTF-16/UTF-32 and Base64 transcoding.
+Used by Ladybird AK (Base64, StringView).
+
+Homepage: https://github.com/simdutf/simdutf

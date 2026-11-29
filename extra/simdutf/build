@@ -1,0 +1,18 @@
+#!/bin/sh -e
+
+cmake -B build -G Ninja \
+	-DCMAKE_BUILD_TYPE=Release \
+	-DCMAKE_INSTALL_PREFIX=/usr \
+	-DCMAKE_INSTALL_LIBDIR=lib \
+	-DSIMDUTF_TESTS=OFF \
+	-DSIMDUTF_BENCHMARKS=OFF \
+	-DSIMDUTF_TOOLS=OFF \
+	-DSIMDUTF_ICONV=OFF
+
+cmake --build build
+DESTDIR="$1" cmake --install build
+
+for license in LICENSE-MIT LICENSE-APACHE; do
+	[ -f "$license" ] &&
+		install -Dm644 "$license" "$1/usr/share/licenses/simudtf/$license"
+done

@@ -1,0 +1,23 @@
+#!/bin/sh -e
+
+# Header-only package: the LLVM libc math functions (sinh/cosh/tanh in double
+# precision) are not in a release yet, so this ships the headers of libc/ at
+# the commit pinned by Ladybird's overlay port.
+#
+# Mirrors Meta/CMake/vcpkg/overlay-ports/llvm-libc/portfile.cmake upstream:
+# copy every *.h under libc/<dir> to /usr/include/llvm-libc/<dir>, keeping the
+# tree shape. Ladybird finds it via
+#   find_path(LLVM_LIBC_INCLUDE_DIR NAMES llvm-libc/shared/math.h REQUIRED)
+
+for dir in hdr include shared src/__support src/string/memory_utils; do
+	[ -d "libc/$dir" ] || continue
+
+	find "libc/$dir" -type f -name '*.h' | while read -r header; do
+		install -Dm644 "$header" "$1/usr/include/llvm-libc/${header#libc/}"
+	done
+done
+
+[ -f libc/shared/math.h ] ||
+	{ printf '%s\n' "llvm-libc: libc/shared/math.h missing" >&2; exit 1; }
+
+install -Dm644 libc/LICENSE.TXT "$1/usr/share/licenses/llvm-libc/LICENSE.TXT"
