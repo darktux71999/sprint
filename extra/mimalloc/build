@@ -1,0 +1,20 @@
+#!/bin/sh -e
+
+export DESTDIR="$1"
+
+cmake -B build \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_INSTALL_LIBDIR=lib \
+    -DMI_USE_CXX=ON \
+    -DMI_BUILD_OBJECT=OFF \
+    -DMI_BUILD_TESTS=OFF \
+    -DMI_INSTALL_TOPLEVEL=ON \
+    -DMI_BUILD_SHARED=ON \
+    -DMI_BUILD_STATIC=ON \
+    -DMI_SECURE=ON \
+    -DMI_DEBUG_FULL=OFF \
+    -DMI_NO_PADDING=ON
+
+cmake --build build
+cmake --install build

@@ -1,0 +1,4 @@
+#!/bin/sh -e
+
+install -Dm644 release/c/wuffs-v0.3.c "$1/usr/include/wuffs/wuffs-v0.3.c"
+[ -f LICENSE ] && install -Dm644 LICENSE "$1/usr/share/licenses/wuffs/LICENSE"

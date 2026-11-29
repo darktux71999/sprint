@@ -1,0 +1,14 @@
+#!/bin/sh -e
+
+export DESTDIR="$1"
+
+cmake -B build \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_INSTALL_LIBDIR=lib \
+    -DSIMDJSON_DEVELOPER_MODE=OFF \
+    -DSIMDJSON_BUILD_STATIC=ON \
+    -DBUILD_SHARED_LIBS=ON
+
+cmake --build build
+cmake --install build
