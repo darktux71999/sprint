@@ -1,0 +1,7 @@
+https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz
+patches/0004-dependencies.patch
+patches/0100-ladybird-symbol-version-nodes.patch
+patches/0101-vulkan-decode-dpb-distinct-no-drm-modifiers.patch
+patches/0102-vulkan-av1-clear-unused-ref-frame-mvs.patch
+patches/0103-vulkan-dont-skip-switch-layout-in-prepare-frame.patch
+patches/0104-vulkan-wait-for-decode-before-export-layout-transition.patch

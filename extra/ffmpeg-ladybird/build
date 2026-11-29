@@ -1,0 +1,57 @@
+#!/bin/sh -e
+
+# FFmpeg 9.0.2 para Ladybird (LibMedia), aislado del ffmpeg del sistema:
+#   - --build-suffix=-ladybird => libavcodec-ladybird.so.*, libavutil-ladybird,
+#     libswresample-ladybird y .pc con esos nombres (sin colision con ffmpeg 8.x).
+#   - prefijo /opt/ffmpeg-ladybird => headers y libs fuera de /usr; el ffmpeg
+#     del sistema conserva /usr/include y /usr/lib intactos.
+#   - los .pc se copian a /usr/lib/pkgconfig (nombres unicos) para que
+#     pkg-config encuentre libavcodec-ladybird sin exportar PKG_CONFIG_PATH.
+#   - --disable-everything reproduce la feature ladybird-components del
+#     overlay port de Ladybird: solo los decoders/parsers que usa LibMedia.
+
+for p in *.patch; do
+    patch -p1 < "$p"
+done
+
+./configure \
+    --prefix=/opt/ffmpeg-ladybird \
+    --build-suffix=-ladybird \
+    --cc="${CC:-cc}" \
+    --cxx="${CXX:-c++}" \
+    --target-os=linux \
+    --enable-pthreads \
+    --disable-debug \
+    --disable-doc \
+    --disable-autodetect \
+    --disable-programs \
+    --disable-network \
+    --disable-static \
+    --enable-shared \
+    --enable-pic \
+    --enable-runtime-cpudetect \
+    --disable-everything \
+    --enable-avcodec \
+    --enable-avformat \
+    --enable-swresample \
+    --disable-avdevice \
+    --disable-avfilter \
+    --disable-swscale \
+    --enable-decoder=vp8,vp9,av1,libdav1d,theora,vorbis,opus,flac,mp3float,pcm_u8,pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le,pcm_alaw,pcm_mulaw \
+    --enable-parser=vp8,vp9,av1,mpegaudio \
+    --enable-encoder=libopus \
+    --enable-hwaccel=vp9_vulkan,av1_vulkan \
+    --enable-libdav1d \
+    --enable-libopus \
+    --enable-zlib \
+    --enable-vulkan \
+    --enable-libdrm \
+    --extra-ldflags=-Wl,-rpath,/opt/ffmpeg-ladybird/lib \
+    --x86asmexe=nasm
+
+make -j6
+make DESTDIR="$1" install
+
+# pkg-config global (nombres -ladybird, no pisan los del sistema).
+mkdir -p "$1/usr/lib/pkgconfig"
+cp "$1/opt/ffmpeg-ladybird/lib/pkgconfig/"*.pc "$1/usr/lib/pkgconfig/"

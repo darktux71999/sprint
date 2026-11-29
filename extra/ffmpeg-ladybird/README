@@ -1,0 +1,34 @@
+FFmpeg 9.0.2 para Ladybird (LibMedia), en paralelo al ffmpeg 8.x del sistema.
+
+Reproduce la feature `ladybird-components` del overlay port de Ladybird:
+solo los decoders/parsers que usa LibMedia, con --disable-everything.
+
+Contrato de instalacion:
+- Prefijo aislado /opt/ffmpeg-ladybird (include/ + lib/). No toca
+  /usr/include ni /usr/lib, asi que el ffmpeg del sistema sigue intacto.
+- --build-suffix=-ladybird produce libavcodec-ladybird.so.63,
+  libavformat-ladybird.so.63, libavutil-ladybird.so.61 y
+  libswresample-ladybird.so.7. Ningun nombre colisiona con el ffmpeg 8.x.
+- Los .pc se instalan en /opt/ffmpeg-ladybird/lib/pkgconfig y se copian a
+  /usr/lib/pkgconfig (nombres unicos): `pkg-config --modversion
+  libavcodec-ladybird` funciona sin exportar PKG_CONFIG_PATH.
+- Las .so llevan RUNPATH=/opt/ffmpeg-ladybird/lib, por lo que resuelven sus
+  dependencias internas. Un consumidor enlaza con
+  `pkg-config --cflags --libs libavcodec-ladybird libavutil-ladybird
+  libswresample-ladybird`; para ejecutar fuera del arbol de build debe
+  anadir -Wl,-rpath,/opt/ffmpeg-ladybird/lib o LD_LIBRARY_PATH (Ladybird lo
+  hace via CMake y empaqueta las .so).
+- Sin programas (--disable-programs): no instala ffmpeg/ffprobe, no hay
+  conflicto con el CLI del sistema.
+
+Componentes habilitados:
+- decoders: vp8, vp9, av1, libdav1d, theora, vorbis, opus, flac, mp3float,
+  pcm_u8/s16le/s24le/s32le/f32le/alaw/mulaw
+- parsers: vp8, vp9, av1, mpegaudio
+- encoder: libopus
+- hwaccels Vulkan: vp9_vulkan, av1_vulkan (con libdrm)
+- libs externas: libdav1d, libopus, zlib, vulkan, libdrm
+
+Parches del overlay port aplicados: 0004 (zlib por pkg-config), 0100
+(nodos de version LIBAV*_LADYBIRD_*, para convivir con el ffmpeg del
+sistema en el mismo proceso), 0101-0104 (fixes Vulkan de Ladybird).
