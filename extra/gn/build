@@ -1,0 +1,12 @@
+#!/bin/sh -e
+
+python3 ./build/gen.py \
+    --no-last-commit-position \
+    --no-static-libstdc++ \
+    --no-strip \
+    --allow-warnings
+
+ninja -C out gn
+
+mkdir -p "$1/usr/bin"
+install -m755 out/gn "$1/usr/bin/gn"
