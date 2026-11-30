@@ -13,7 +13,7 @@ gn gen out --args='
     skia_use_zlib=true
     skia_use_system_zlib=true
     skia_use_harfbuzz=true
-    skia_use_vulkan=false
+    skia_use_vulkan=true
     skia_use_fontconfig=true
     skia_use_icu=true
     skia_use_system_icu=true
@@ -21,10 +21,10 @@ gn gen out --args='
     extra_cflags_cc=["-DSKCMS_DLL", "-USK_HIDE_PATH_EDIT_METHODS"]
 '
 
-ninja -j6 -C out :skia :modules
+ninja -j4 -C out :skia :modules
 
 mkdir -p "$1/usr/lib" "$1/usr/include/skia/modules" "$1/usr/lib/pkgconfig"
-for f in out/*.so; do
+for f in out/*.so out/libskcms.a; do
     install -Dm644 "$f" "$1/usr/lib/$(basename "$f")"
 done
 
