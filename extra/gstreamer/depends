@@ -1,6 +1,0 @@
-bison make
-glib
-gobject-introspection make
-libcap
-meson make
-ninja make
