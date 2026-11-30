@@ -1,6 +1,0 @@
-ffmpeg
-gstreamer
-gst-plugins-base
-meson make
-orc
-ninja make
