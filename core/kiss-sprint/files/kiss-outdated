@@ -332,6 +332,75 @@ EOF
     esac
 }
 
+# Referencias musl locales: checkouts de Chimera (cports) y Alpine (aports).
+# Se consultan ANTES que Repology: si otra distro musl ya empaqueto la
+# version nueva, sus parches son el punto de partida (solo hay que adaptar).
+# Rutas sobreescribibles: CPORTS_DIR=/ruta APORTS_DIR=/ruta kiss-outdated
+: "${CPORTS_DIR:=$HOME/proyectos/cports-fresh}"
+if [ ! -d "$CPORTS_DIR/main" ]; then
+    [ -d "$HOME/proyectos/cports/main" ] && CPORTS_DIR=$HOME/proyectos/cports
+fi
+: "${APORTS_DIR:=$HOME/proyectos/aports}"
+
+cports_version() {
+    # $1 = nombre del paquete. Imprime "version nparches".
+    [ -d "${CPORTS_DIR:-/nonexistent}/main" ] || return 1
+    _d=$CPORTS_DIR/main/$1
+    [ -d "$_d" ] || {
+        _d=$(find "$CPORTS_DIR" -maxdepth 2 -type d -name "$1" -print -quit 2>/dev/null)
+        [ -n "$_d" ] || return 1
+    }
+    [ -f "$_d/template.py" ] || return 1
+    _v=$(sed -n 's/^pkgver[^"'"'"']*["'"'"']\([^"'"'"']*\).*/\1/p' "$_d/template.py" | head -n 1)
+    [ -n "$_v" ] || return 1
+    _n=$(find "$_d/patches" -maxdepth 1 -name '*.patch' 2>/dev/null | wc -l)
+    printf '%s %s' "$_v" "$_n"
+}
+
+aports_version() {
+    # $1 = nombre del paquete. Imprime "version nparches".
+    [ -d "${APORTS_DIR:-/nonexistent}/main" ] || return 1
+    for _cat in main community testing; do
+        _d=$APORTS_DIR/$_cat/$1
+        [ -f "$_d/APKBUILD" ] || continue
+        _v=$(sed -n 's/^pkgver=//p' "$_d/APKBUILD" | head -n 1)
+        [ -n "$_v" ] || return 1
+        _n=$(find "$_d" -maxdepth 1 -name '*.patch' 2>/dev/null | wc -l)
+        printf '%s %s' "$_v" "$_n"
+        return 0
+    done
+    return 1
+}
+
+musl_refs() {
+    # $1 = paquete, $2 = version local. Imprime " [...]" o nada.
+    # Solo muestra referencias que difieren de lo instalado.
+    _out=
+    if _c=$(cports_version "$1"); then
+        case $_c in "$2 "*) ;; *) _out="cports: $_c" ;; esac
+    fi
+    if _a=$(aports_version "$1"); then
+        case $_a in "$2 "*) ;; *) _out="${_out:+$_out | }aports: $_a" ;; esac
+    fi
+    [ -n "$_out" ] && printf ' [%s]' "$_out"
+}
+
+musl_fresh_warn() {
+    # Avisa una vez si los checkouts estan viejos (mas de 14 dias).
+    [ "${_musl_warned:-0}" = 1 ] && return 0
+    _musl_warned=1
+    _now=$(date +%s)
+    for _v in CPORTS_DIR APORTS_DIR; do
+        eval "_d=\$$_v"
+        [ -d "$_d/.git" ] || continue
+        _t=$(git -C "$_d" log -1 --format=%ct 2>/dev/null) || continue
+        if [ $(( _now - _t )) -gt 1209600 ]; then
+            printf 'nota: %s viejo (%s), haz git pull\n' "$_d" \
+                "$(git -C "$_d" log -1 --format=%cs 2>/dev/null)" >&2
+        fi
+    done
+}
+
 repology_version() {
     [ -f "$1.svg" ] || return 1
     read -r remote_ver < "$1.svg" || :
@@ -350,7 +419,8 @@ repo_version() {
 
 get_outdated() {
     repo=${PWD%%/}
-    printf '\n[Checking Repology for outdated packages in %s]\n\n' "$repo" >&2
+    printf '\n[Checking Repology + musl checkouts for outdated packages in %s]\n\n' "$repo" >&2
+    musl_fresh_warn
 
     for pkg in */; do
         pkg=${pkg%%/}
@@ -375,11 +445,16 @@ get_outdated() {
         repology_version "$remote" || continue
 
         case $remote_ver in
-            *", $ver"* | *"$ver,"* | "$ver" | '') continue ;;
-            -) printf '%-30s no remote version found\n' "$pkg" >&2; continue ;;
+            *", $ver"* | *"$ver,"* | "$ver" | '')
+                # Al dia segun Repology: solo avisa si musl trae otra version.
+                _refs=$(musl_refs "$pkg" "$ver")
+                [ -n "$_refs" ] &&
+                    printf '%-30s %s (musl:%s)\n' "$pkg" "$ver" "$_refs" >&2
+                continue ;;
+            -) printf '%-30s no remote version found%s\n' "$pkg" "$(musl_refs "$pkg" "$ver")" >&2; continue ;;
         esac
 
-        printf '%-30s %s -> %s\n' "$pkg" "$ver" "$remote_ver"
+        printf '%-30s %s -> %s%s\n' "$pkg" "$ver" "$remote_ver" "$(musl_refs "$pkg" "$ver")"
     done
 }
 
