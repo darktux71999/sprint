@@ -1,6 +1,10 @@
 #!/bin/sh -e
 
-patch -p1 < musl-lseek64.patch
+# musl: the fallocate(2) mode flags live in <linux/falloc.h>, not <fcntl.h>.
+awk '{ print }
+     $0 == "#include <linux/fs.h>" { print "#include <linux/falloc.h>" }' \
+    tools/f2fs_io/f2fs_io.c > f2fs_io.c.new
+mv f2fs_io.c.new tools/f2fs_io/f2fs_io.c
 
 autoreconf -fi
 

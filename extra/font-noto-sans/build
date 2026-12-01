@@ -1,4 +1,9 @@
 #!/bin/sh -e
 
+unzip -q NotoSans-v2.015.zip
+
 mkdir -p "$1/usr/share/fonts/noto-sans"
-cp -p ./*.ttf "$1/usr/share/fonts/noto-sans/"
+
+for f in Regular Bold Italic BoldItalic; do
+    cp -p "NotoSans/hinted/ttf/NotoSans-$f.ttf" "$1/usr/share/fonts/noto-sans/"
+done
