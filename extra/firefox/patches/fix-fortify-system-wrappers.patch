@@ -1,4 +1,5 @@
-The system features.h must not be wrapped by Firefox's header wrapper.
+The wrapper features.h gets pulled in by system headers causing thigns to
+break. We work around it by simply not wrap features.h
 
 --- a/config/system-headers.mozbuild
 +++ b/config/system-headers.mozbuild
