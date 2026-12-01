@@ -2,7 +2,7 @@
 +++ b/src/gallium/drivers/nouveau/nvc0/nvc0_surface.c
 @@ -297,11 +297,13 @@
     struct nouveau_pushbuf *push = nvc0->base.pushbuf;
-    struct nv50_surface *sf = nv50_surface(dst);
+    struct pipe_surface *dst = &sf->base;
     struct nv04_resource *res = nv04_resource(sf->base.texture);
 -   unsigned z;
 +   unsigned depth = dst->last_layer - dst->first_layer + 1;

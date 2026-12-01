@@ -1,8 +1,6 @@
-diff --git a/deps/LIEF/third-party/spdlog/include/spdlog/fmt/bundled/format.h b/deps/LIEF/third-party/spdlog/include/spdlog/fmt/bundled/format.h
-index 50e5714..cd00164 100644
 --- a/deps/LIEF/third-party/spdlog/include/spdlog/fmt/bundled/format.h
 +++ b/deps/LIEF/third-party/spdlog/include/spdlog/fmt/bundled/format.h
-@@ -44,6 +44,7 @@
+@@ -52,6 +52,7 @@
  #  include <cmath>    // std::signbit
  #  include <cstddef>  // std::byte
  #  include <cstdint>  // uint32_t
@@ -10,19 +8,12 @@ index 50e5714..cd00164 100644
  #  include <cstring>  // std::memcpy
  #  include <limits>   // std::numeric_limits
  #  include <new>      // std::bad_alloc
-@@ -744,12 +745,12 @@ template <typename T> struct allocator {
+@@ -748,7 +749,7 @@
  
-   T* allocate(size_t n) {
+   auto allocate(size_t n) -> T* {
      FMT_ASSERT(n <= max_value<size_t>() / sizeof(T), "");
 -    T* p = static_cast<T*>(malloc(n * sizeof(T)));
 +    T* p = static_cast<T*>(std::malloc(n * sizeof(T)));
      if (!p) FMT_THROW(std::bad_alloc());
      return p;
    }
- 
--  void deallocate(T* p, size_t) { free(p); }
-+  void deallocate(T* p, size_t) { std::free(p); }
- };
- 
- }  // namespace detail
-
