@@ -15,6 +15,7 @@ export CFLAGS="$CFLAGS -fno-semantic-interposition"
 export LDFLAGS="$LDFLAGS -fno-semantic-interposition"
 
 patch -p1 < python3-always-pip.patch
+patch -p1 < python3-openssl4.patch
 
 ./configure \
     --prefix=/usr \
@@ -24,7 +25,9 @@ patch -p1 < python3-always-pip.patch
     --with-ensurepip=yes
 
 make EXTRA_CFLAGS="$CFLAGS -DTHREAD_STACK_SIZE=0x100000"
-make DESTDIR="$1" install
+# -j1: evita la carrera del install paralelo (sharedinstall).
+# COMPILEALL_OPTS=-j4: limita workers de compileall (era -j0 = 16).
+make -j1 DESTDIR="$1" COMPILEALL_OPTS="-j4" install
 
 test -x "$1/usr/bin/pip3"
 ln -s python3 "$1/usr/bin/python"
