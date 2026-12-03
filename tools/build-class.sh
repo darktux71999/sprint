@@ -6,7 +6,7 @@
 # Clases:
 #   light   C pequeño (librerías y herramientas ligeras)
 #   medium  C/C++ mediano (chawan, go, python)
-#   heavy   C++/Rust pesado (firefox, webkitgtk, llvm, mesa, kicad)
+#   heavy   C++/Rust pesado (firefox, llvm, mesa, kicad)
 #   link    una sola tarea de enlace, hilos de lld limitados
 #
 # Campos: jobs | cflags | cxxflags | ldflags | makeflags | env

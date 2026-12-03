@@ -30,6 +30,6 @@ Uso:
   -F      congelar todo el grupo (default: solo el lanzador)
 
 Ejemplos:
-  cbuild -- kiss build webkitgtk
+  cbuild -- kiss build llvm
   cbuild -H 4608 -M 5376 -S 6144 -- make -j14
   cbuild -F -- rustc ...        # pausa total del grupo al llegar al umbral
