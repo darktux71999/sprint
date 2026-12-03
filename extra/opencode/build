@@ -2,6 +2,8 @@
 
 export DESTDIR="$1"
 
+# Canonico: github.com/anomalyco/opencode (sst/opencode redirige aqui).
+# Binario upstream musl x64. Variantes: -baseline-musl (sin AVX2), -arm64-musl.
 # El binario es musl dinamico y enlaza contra libstdc++.so.6, que sprint no
 # tiene: se resuelve con el shim de mc-runtime desde el wrapper.
 install -Dm755 opencode "$1/usr/lib/opencode/opencode"
