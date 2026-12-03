@@ -3,6 +3,11 @@
 export DESTDIR="$1"
 
 # Go puro (modernc.org/sqlite), sin cgo. Necesita red para bajar modulos.
+# -buildvcs=false: el tarball no trae .git y go aborta el stamp VCS.
+# v3.7.2: plugin opencode en plugin/opencode/engram.ts -> ~/.config/opencode/
+# plugins/engram.ts + entrada MCP (mcp.servers.engram, --tools=agent, 21 tools)
+# via `engram setup opencode`. No auto-ejecutar setup en el build (requiere
+# $HOME y binario opencode); ver integracion en docs del paquete.
 CGO_ENABLED=0 \
 go build -trimpath -buildvcs=false \
     -ldflags "-s -w -X main.version=v$2" \
