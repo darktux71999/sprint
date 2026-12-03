@@ -4,6 +4,10 @@ export DESTDIR="$1"
 
 # Go puro (modernc.org/sqlite), sin cgo. Necesita red para bajar modulos.
 # -buildvcs=false: el tarball no trae .git y go aborta el stamp VCS.
+# v5.x: modulo github.com/gentleman-programming/gentle-ai/v5 (go >=1.25.10),
+# contrato provider 1.7.0. Requiere OpenCode >=2.4.2 (2.4.1 rechazado por
+# task-dispatch roto); tras actualizar binario correr `gentle-ai sync`.
+# El path de build sigue siendo ./cmd/gentle-ai desde la raiz del tarball.
 CGO_ENABLED=0 \
 go build -trimpath -buildvcs=false \
     -ldflags "-s -w -X main.version=v$2" \
