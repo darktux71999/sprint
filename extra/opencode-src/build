@@ -1,0 +1,38 @@
+#!/bin/sh -e
+# opencode desde fuente con bun (musl + clang, sin gcc).
+# Requiere red: `bun install` baja npm + un git:dep (ghostty-web).
+# No usa CC/CXX: Bun.build --compile, nativos -musl precompilados.
+# Sin BUN_COMPILE_RELEASE: compila contra el bun local (musl 1.4.4),
+# evita descargar el runtime oficial y el GH_TOKEN de CI.
+
+export DESTDIR="$1"
+export OPENCODE_CHANNEL=latest
+export OPENCODE_VERSION="$2"
+
+# --single en host musl elegiria glibc (filtra abi==undefined),
+# asi que se fija el target musl explicito.
+export OPENCODE_TARGET=linux-x64-musl
+# Sin AVX2 usar: OPENCODE_TARGET=linux-x64-baseline-musl
+
+bun install
+(
+    cd packages/cli
+    bun run build
+)
+
+bin="packages/cli/dist/cli-linux-x64-musl/bin/opencode"
+[ -x "$bin" ] || {
+    printf 'no se genero %s, contenido de dist:\n' "$bin" >&2
+    find packages/cli/dist -maxdepth 3 | head -n 30 >&2
+    exit 1
+}
+
+# Igual que extra/opencode: el binario enlaza libstdc++.so.6,
+# sprint lo resuelve con el shim de mc-runtime desde el wrapper.
+install -Dm755 "$bin" "$1/usr/lib/opencode/opencode"
+
+install -Dm755 /dev/stdin "$1/usr/bin/opencode" <<'EOF'
+#!/bin/sh
+export LD_LIBRARY_PATH="/usr/lib/mc-runtime/shim${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+exec /usr/lib/opencode/opencode "$@"
+EOF
