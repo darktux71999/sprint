@@ -1,5 +1,5 @@
 #!/bin/sh -e
-# yt-dlp: binario estático musl upstream, autocontenido.
-# No requiere python del sistema (PyInstaller musllinux).
-
+# yt-dlp: binario estatico musl upstream, autocontenido.
+# OJO: reconstruir siempre con KISS_STRIP=0 (pkg_strip rompe el binario
+# PyInstaller; el chequeo de nostrip de este kiss no funciona).
 install -Dm755 yt-dlp_musllinux "$1/usr/bin/yt-dlp"
