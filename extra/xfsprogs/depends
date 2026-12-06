@@ -1,4 +1,5 @@
 libedit
+liburcu
 linux-headers make
 llvm make
 util-linux
