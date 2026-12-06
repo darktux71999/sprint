@@ -1,1 +1,4 @@
-https://cache.ruby-lang.org/pub/ruby/3.4/ruby-3.4.7.tar.gz
+https://cache.ruby-lang.org/pub/ruby/3.4/ruby-3.4.13.tar.gz
+patches/musl-fix-get_main_stack.patch
+patches/align-builtin-binaries-ibf_header.patch
+patches/rubygems-avoid-platform-specific-gems.patch
