@@ -1,4 +1,6 @@
 #!/bin/sh -e
-
-make LDFLAGS="$LDFLAGS -static"
-make PREFIX=/usr DESTDIR="$1" install
+# b3sum >= 1.6 es Rust (crate b3sum). La lib C estatica y el man de la
+# version 1.5.0 se eliminan: nada del repo depende de ellos.
+cd b3sum
+cargo build --release --locked
+install -Dm755 target/release/b3sum "$1/usr/bin/b3sum"
