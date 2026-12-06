@@ -1,6 +1,5 @@
 #!/bin/sh -e
 
-patch -p1 < llvm-globalmerge.patch
 patch -p1 < speed-up-realloc.patch
 
 export CFLAGS="$CFLAGS -I/usr/include/bpf/uapi"

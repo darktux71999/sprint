@@ -1,3 +1,2 @@
-https://fedorapeople.org/~acme/dwarves/dwarves-1.31.tar.xz
-patches/llvm-globalmerge.patch
+https://fedorapeople.org/~acme/dwarves/dwarves-1.32.tar.xz
 patches/speed-up-realloc.patch
