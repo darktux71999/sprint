@@ -1,4 +1,4 @@
-https://github.com/llvm/llvm-project/releases/download/llvmorg-22.1.8/llvm-project-22.1.8.src.tar.xz
+https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.6/llvm-project-23.1.6.src.tar.xz
 patches/0001-llvm-always-set-a-larger-stack-size-explicitly.patch
 patches/0002-llvm-musl-workarounds.patch
 patches/0004-llvm-disable-dependency-on-libexecinfo-everywhere.patch
@@ -24,6 +24,5 @@ patches/0024-Get-rid-of-spurious-trailing-space-in-__clang_versio.patch
 patches/0025-clang-implicitly-include-stdc-predef.h.patch
 patches/0027-fix-scan-build.patch
 patches/0028-libcxx-default-to-type-2.patch
-patches/0029-x86-fix-musttail-miscompilation-with-stack-args.patch
 files/c89
 files/c99
