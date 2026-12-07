@@ -159,16 +159,15 @@ index 48fa39c8a..33ece6b05 100644
  set(COMPILER_RT_BINARY_DIR ${CMAKE_CURRENT_BINARY_DIR})
  
 diff --git a/compiler-rt/lib/builtins/CMakeLists.txt b/compiler-rt/lib/builtins/CMakeLists.txt
-index c3dbd6599..9c8215188 100644
 --- a/compiler-rt/lib/builtins/CMakeLists.txt
 +++ b/compiler-rt/lib/builtins/CMakeLists.txt
-@@ -7,54 +7,16 @@ if (CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+@@ -7,37 +7,16 @@
  
    set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
    project(CompilerRTBuiltins C CXX ASM)
 -  set(COMPILER_RT_STANDALONE_BUILD TRUE)
 -  set(COMPILER_RT_BUILTINS_STANDALONE_BUILD TRUE)
- 
+-
 -  set(COMPILER_RT_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../..")
 -
 -  set(LLVM_COMMON_CMAKE_UTILS "${COMPILER_RT_SOURCE_DIR}/../cmake")
@@ -186,15 +185,7 @@ index c3dbd6599..9c8215188 100644
 -
 -  if (NOT LLVM_RUNTIMES_BUILD)
 -    load_llvm_config()
-+  if(NOT _BUILTINS_PROCESSED)
-+    set(COMPILER_RT_BUILD_BUILTINS TRUE)
-+    set(COMPILER_RT_BUILD_CRT FALSE)
-+    set(COMPILER_RT_BOOTSTRAP TRUE)
-+    set(COMPILER_RT_STANDALONE_BUILD TRUE)
-+    include(../../CMakeLists.txt)
-+    set(_BUILTINS_PROCESSED TRUE)
-+    return()
-   endif()
+-  endif()
 -  construct_compiler_rt_default_triple()
 -
 -  include(SetPlatformToolchainTools)
@@ -205,31 +196,23 @@ index c3dbd6599..9c8215188 100644
 -    include(UseLibtool)
 -  endif()
 -  include(AddCompilerRT)
--
--  if(MINGW)
--    # Simplified version of what's set in cmake/config-ix.cmake; not including
--    # builtins, which are linked separately.
--    set(MINGW_LIBRARIES mingw32 moldname mingwex msvcrt advapi32 shell32
--                        user32 kernel32 mingw32 moldname mingwex msvcrt)
--   endif()
--endif()
--
--if (COMPILER_RT_STANDALONE_BUILD)
--  # When compiler-rt is being built standalone, possibly as a cross-compilation
--  # target, the target may or may not want position independent code. This
--  # option provides an avenue through which the flag may be controlled when an
--  # LLVM configuration is not being utilized.
--  option(COMPILER_RT_BUILTINS_ENABLE_PIC
--    "Turns on or off -fPIC for the builtin library source"
--    ON)
- endif()
++
++  if(NOT _BUILTINS_PROCESSED)
++    set(COMPILER_RT_BUILD_BUILTINS TRUE)
++    set(COMPILER_RT_BUILD_CRT FALSE)
++    set(COMPILER_RT_BOOTSTRAP TRUE)
++    set(COMPILER_RT_STANDALONE_BUILD TRUE)
++    include(../../CMakeLists.txt)
++    set(_BUILTINS_PROCESSED TRUE)
++    return()
++  endif()
  
- include(builtin-config-ix)
+   if(MINGW)
+     # Simplified version of what's set in cmake/config-ix.cmake; not including
 diff --git a/llvm/runtimes/CMakeLists.txt b/llvm/runtimes/CMakeLists.txt
-index 130233477..b29d79956 100644
 --- a/llvm/runtimes/CMakeLists.txt
 +++ b/llvm/runtimes/CMakeLists.txt
-@@ -90,7 +90,7 @@ function(builtin_default_target compiler_rt_path)
+@@ -142,7 +142,7 @@
    set_enable_per_target_runtime_dir()
  
    llvm_ExternalProject_Add(builtins
@@ -238,7 +221,7 @@ index 130233477..b29d79956 100644
                             DEPENDS ${ARG_DEPENDS}
                             CMAKE_ARGS -DLLVM_LIBRARY_OUTPUT_INTDIR=${LLVM_LIBRARY_DIR}
                                        -DLLVM_RUNTIME_OUTPUT_INTDIR=${LLVM_TOOLS_BINARY_DIR}
-@@ -100,6 +100,7 @@ function(builtin_default_target compiler_rt_path)
+@@ -152,6 +152,7 @@
                                        -DCMAKE_C_COMPILER_WORKS=ON
                                        -DCMAKE_CXX_COMPILER_WORKS=ON
                                        -DCMAKE_ASM_COMPILER_WORKS=ON
@@ -246,8 +229,8 @@ index 130233477..b29d79956 100644
                                        ${COMMON_CMAKE_ARGS}
                                        ${BUILTINS_CMAKE_ARGS}
                             PASSTHROUGH_PREFIXES COMPILER_RT
-@@ -132,7 +133,7 @@ function(builtin_register_target compiler_rt_path name)
-   endforeach()
+@@ -170,7 +171,7 @@
+   append_passthrough_options(${name}_extra_args BUILTINS ${name})
  
    llvm_ExternalProject_Add(builtins-${name}
 -                           ${compiler_rt_path}/lib/builtins
@@ -255,32 +238,14 @@ index 130233477..b29d79956 100644
                             DEPENDS ${ARG_DEPENDS}
                             CMAKE_ARGS -DLLVM_LIBRARY_OUTPUT_INTDIR=${LLVM_LIBRARY_DIR}
                                        -DLLVM_RUNTIME_OUTPUT_INTDIR=${LLVM_TOOLS_BINARY_DIR}
-@@ -142,6 +143,7 @@ function(builtin_register_target compiler_rt_path name)
+@@ -179,6 +180,7 @@
+                                       -DCMAKE_C_COMPILER_WORKS=ON
                                        -DCMAKE_CXX_COMPILER_WORKS=ON
                                        -DCMAKE_ASM_COMPILER_WORKS=ON
-                                       -DCOMPILER_RT_DEFAULT_TARGET_ONLY=ON
 +                                      -DCOMPILER_RT_BOOTSTRAP=ON
+                                       -DCOMPILER_RT_DEFAULT_TARGET_ONLY=ON
                                        ${COMMON_CMAKE_ARGS}
                                        ${${name}_extra_args}
-                            USE_TOOLCHAIN
-@@ -272,7 +274,8 @@ function(runtime_default_target)
-                            ${CMAKE_CURRENT_SOURCE_DIR}/../../runtimes
-                            DEPENDS ${ARG_DEPENDS}
-                            # Builtins were built separately above
--                           CMAKE_ARGS -DCOMPILER_RT_BUILD_BUILTINS=Off
-+                           CMAKE_ARGS -DCOMPILER_RT_BUILD_BUILTINS=OFF
-+                                      -DCOMPILER_RT_BUILD_CRT=OFF
-                                       -DLLVM_INCLUDE_TESTS=${LLVM_INCLUDE_TESTS}
-                                       -DLLVM_DEFAULT_TARGET_TRIPLE=${LLVM_TARGET_TRIPLE}
-                                       -DLLVM_ENABLE_PROJECTS_USED=${LLVM_ENABLE_PROJECTS_USED}
-@@ -420,6 +423,7 @@ function(runtime_register_target name)
-                            DEPENDS ${ARG_DEPENDS}
-                            # Builtins were built separately above
-                            CMAKE_ARGS -DCOMPILER_RT_BUILD_BUILTINS=OFF
-+                                      -DCOMPILER_RT_BUILD_CRT=OFF
-                                       -DLLVM_INCLUDE_TESTS=${LLVM_INCLUDE_TESTS}
-                                       -DLLVM_ENABLE_PROJECTS_USED=${LLVM_ENABLE_PROJECTS_USED}
-                                       -DLLVM_ENABLE_PER_TARGET_RUNTIME_DIR=${LLVM_ENABLE_PER_TARGET_RUNTIME_DIR}
 diff --git a/runtimes/CMakeLists.txt b/runtimes/CMakeLists.txt
 index 5220b9353..4edc5e9ea 100644
 --- a/runtimes/CMakeLists.txt
