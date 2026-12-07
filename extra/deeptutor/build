@@ -46,6 +46,21 @@ python3 -s -m pip install \
     "deeptutor-visualize==$V" \
     "deeptutor-web==$V"
 
+# Parches de la receta (patches/*.patch): unified diffs contra la fuente,
+# aplicados sobre el site-packages instalado en $DIST. Incluyen el esfuerzo
+# minimo "minimal" para familias como muse-spark, que rechazan
+# reasoning_effort "none" con HTTP 400.
+case "$0" in
+    /*) _recipe_dir=$(dirname "$0") ;;
+    *) _recipe_dir=$(dirname "$PWD/$0") ;;
+esac
+_site_pkg=$(ls -d "$DIST"/lib/python3.*/site-packages | head -n 1)
+for _p in "$_recipe_dir"/patches/*.patch; do
+    [ -e "$_p" ] || continue
+    ( cd "$_site_pkg" && patch -p1 -i "$_p" )
+done
+unset _recipe_dir _site_pkg _p
+
 # Version resuelta de las dependencias, para poder repetir el build.
 python3 -s - "$DIST" <<'EOF'
 import sys, pathlib

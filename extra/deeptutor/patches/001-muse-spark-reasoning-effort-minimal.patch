@@ -1,0 +1,30 @@
+--- a/deeptutor/services/llm/reasoning_params.py
++++ b/deeptutor/services/llm/reasoning_params.py
+@@ -47,6 +47,12 @@
+ _MINIMAL_NOT_OFF_PATTERNS: dict[str, tuple[str, ...]] = {
+     "gemini": ("gemini-3", "gemini-2.5-pro"),
+ }
++# Provider-agnostic list of model families that reject
++# ``reasoning_effort="none"`` with HTTP 400 and accept ``"minimal"`` as the
++# lowest level (e.g. muse-spark via custom/OpenAI-compatible bindings, whose
++# per-provider minimums table above does not cover them). Substring match,
++# case-insensitive via :func:`_matches`.
++_MODELS_WITHOUT_NONE_EFFORT: tuple[str, ...] = ("muse-spark",)
+ _CUSTOM_MODEL_THINKING_STYLES: tuple[tuple[tuple[str, ...], str], ...] = (
+     (("qwen3", "qwen-3", "qwq", "qwen-plus"), "enable_thinking"),
+     (("deepseek-v4-pro", "deepseek-reasoner", "deepseek-r1"), "thinking_type"),
+@@ -162,10 +168,13 @@
+     itself, as the reader-facing book blocks do, skipped the narrowing and got
+     the 400 the table exists to prevent. Naming it here keeps it beside
+     :data:`_MINIMAL_NOT_OFF_PATTERNS`, so adding a family to that table is
+-    still an obvious prompt to check this one.
++    still an obvious prompt to check this one. Provider-agnostic families in
++    :data:`_MODELS_WITHOUT_NONE_EFFORT` are narrowed the same way.
+     """
+     provider_name = (provider or "").strip().lower()
+     if _matches(model or "", _MINIMAL_NOT_OFF_PATTERNS.get(provider_name, ())):
++        return "minimal"
++    if _matches(model or "", _MODELS_WITHOUT_NONE_EFFORT):
+         return "minimal"
+     return "none"
+ 
