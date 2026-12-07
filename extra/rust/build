@@ -68,7 +68,7 @@ rpath             = false
 dist-src          = false
 EOF
 
-mkdir -p "${cache_dir:=build/cache/2026-07-16}"
+mkdir -p "${cache_dir:=build/cache/2026-10-01}"
 
 for tarball in *.tar.xz?no-extract; do
     mv -f "$tarball" "$cache_dir/${tarball%%?no-extract}"
