@@ -1,4 +1,5 @@
+acl
 libtermkey make
 lpeg       make
-luajit        make
+luajit
 ncurses
