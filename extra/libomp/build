@@ -2,14 +2,14 @@
 
 export DESTDIR="$1"
 
-# Build only the openmp component from llvm-project
-cd openmp
-
-cmake -B build -G Ninja -Wno-dev \
+# LLVM 23 elimino el modo standalone de openmp: se construye via runtimes
+# contra el llvm instalado (cports).
+cmake -S runtimes -B build -G Ninja -Wno-dev \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX=/usr \
+    -DLLVM_ENABLE_RUNTIMES=openmp \
     -DLIBOMP_ENABLE_SHARED=ON \
     -DLIBOMP_INSTALL_ALIASES=ON
 
 cmake --build build
-cmake --install build
+DESTDIR="$1" cmake --install build
