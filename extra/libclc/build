@@ -2,11 +2,21 @@
 
 export DESTDIR="$1"
 
+# libclc 23.x: un triple por pasada (cports). El host usa rusticl de mesa,
+# que necesita los targets spirv; se construyen todos los triples soportados.
 cd libclc
-cmake -B build \
-    -DCMAKE_INSTALL_PREFIX=/usr \
-    -DCMAKE_BUILD_TYPE=Release \
-    -DLIBCLC_TARGETS_TO_BUILD=''
-
-cmake --build   build
-cmake --install build
+for trip in \
+    amdgcn-amd-amdhsa-llvm \
+    nvptx64-nvidia-cuda \
+    spirv32-unknown-unknown \
+    spirv64-unknown-unknown \
+    spirv32-unknown-vulkan \
+    spirv64-unknown-vulkan
+do
+    cmake -B "build-$trip" \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DLLVM_DEFAULT_TARGET_TRIPLE="$trip"
+    cmake --build   "build-$trip"
+    cmake --install "build-$trip"
+done
