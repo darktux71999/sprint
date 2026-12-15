@@ -1,0 +1,9 @@
+brotli
+cmake make
+fmt
+libusb
+lz4
+pcre2
+protobuf
+zlib
+zstd
