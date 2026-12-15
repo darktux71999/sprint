@@ -1,0 +1,6 @@
+ffmpeg
+libusb
+meson make
+ninja make
+pkgconf make
+sdl3

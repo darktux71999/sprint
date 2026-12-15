@@ -1,0 +1,38 @@
+#!/bin/sh -e
+
+export DESTDIR="$1"
+
+# El server prebuilt viene como fuente suelta de la receta; kiss lo deja
+# junto a las fuentes extraídas. Localizarlo y pasar la ruta absoluta:
+# meson solo lo copia/instala si compile_server está activo (sin compilar
+# código Java, solo copia el prebuilt).
+srv=""
+for f in scrcpy-server-v5.1 ../scrcpy-server-v5.1; do
+    if [ -f "$f" ]; then
+        srv="$f"
+        break
+    fi
+done
+[ -n "$srv" ] || {
+    echo "scrcpy-server-v5.1 not found in $PWD" >&2
+    ls -la
+    ls -la ..
+    exit 1
+}
+case "$srv" in
+    /*) srv_abs="$srv" ;;
+    *)  srv_abs="$PWD/$srv" ;;
+esac
+
+meson setup \
+    --buildtype=release \
+    --strip \
+    -Db_lto=true \
+    -Dprefix=/usr \
+    -Dprebuilt_server="$srv_abs" \
+    -Dv4l2=false \
+    -Dvaapi=false \
+    output
+
+ninja -C output
+ninja -C output install
