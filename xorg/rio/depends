@@ -1,0 +1,8 @@
+fontconfig
+libX11
+libXi
+libxcb
+libxkbcommon
+mesa
+vulkan-loader
+rust pkgconf make glslang ncurses

@@ -1,0 +1,18 @@
+#!/bin/sh -e
+
+export DESTDIR="$1"
+
+# Keep the build contained and the binary reproducible.
+export RUSTFLAGS="$RUSTFLAGS --remap-path-prefix=$PWD=."
+
+# X11 only: the default features also pull the Wayland frontend.
+cargo build --release --locked -p rioterm --no-default-features --features=x11
+
+install -Dm755 target/release/rio "$DESTDIR/usr/bin/rio"
+install -Dm644 misc/rio.desktop "$DESTDIR/usr/share/applications/rio.desktop"
+install -Dm644 misc/logo.svg "$DESTDIR/usr/share/icons/hicolor/scalable/apps/rio.svg"
+install -Dm644 misc/com.rioterm.Rio.metainfo.xml \
+    "$DESTDIR/usr/share/metainfo/com.rioterm.Rio.metainfo.xml"
+
+# TERM=rio / xterm-rio entries.
+tic -o "$DESTDIR/usr/share/terminfo" misc/rio.terminfo
