@@ -17,7 +17,7 @@ export OPENCODE_TARGET=linux-x64-musl
 bun install
 (
     cd packages/cli
-    bun run build
+    bun run script/build.ts --skip-web-ui
 )
 
 bin="packages/cli/dist/cli-linux-x64-musl/bin/opencode"
