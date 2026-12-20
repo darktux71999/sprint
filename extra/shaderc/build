@@ -4,7 +4,7 @@
 # GLSL shaders to SPIR-V); sprint has no other glslc provider.
 #
 # glslang + spirv-headers + spirv-tools are the EXACT commits pinned by
-# shaderc v2026.2 DEPS, placed in third_party/ via sources (upstream knows
+# shaderc v2026.5 DEPS, placed in third_party/ via sources (upstream knows
 # no system replacement). With SHADERC_SKIP_TESTS only those three enter
 # the build (effcee/re2/googletest/abseil/tint stay out).
 
