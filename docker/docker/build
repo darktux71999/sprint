@@ -5,7 +5,7 @@
 #
 # DOCKER_BUILDTAGS=seccomp no cambia el binario en 29.x (el perfil seccomp es
 # Go puro), pero se mantiene por compatibilidad con el resto de distros.
-export DOCKER_GITCOMMIT="54cd494d0b39abfc7a958fcc876f706271f8b909"
+export DOCKER_GITCOMMIT="d47b4722349508a1cdad9fe684a649feedec33de"
 export VERSION="$2"
 export DOCKER_BUILDTAGS=seccomp
 export EXCLUDE_AUTO_BUILDTAG_JOURNALD=1
