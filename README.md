@@ -1,104 +1,34 @@
-# Sprint — Distro KISS Linux (musl + LLVM)
+# Sprint — recetas KISS Linux (musl + LLVM)
 
-Distribución Linux minimalista:
-- **musl libc** (sin glibc)
-- **LLVM/Clang** como toolchain (sin GCC)
-- **BusyBox** como coreutils
-- **KISS** como gestor de paquetes
+Repositorio personal de recetas para KISS Linux sobre musl y LLVM/Clang.
+No es una distribución lista para instalar ni un proyecto con soporte: sirve
+como referencia y para reutilizar paquetes.
 
-## Estructura
+La configuración personal del sistema (red, teclado, zram, sysctl, servicios
+de hardware, etc.) no está incluida. Cada usuario parte de un KISS base y
+aporta la suya; las recetas de `core/`, `extra/`, `xorg/`, `docker/`,
+`python/` y `test/` son la parte reutilizable.
 
-```
-sprint/
-├── core/       # Sistema base
-├── extra/      # Usuario, herramientas, libs
-├── xorg/       # X server, drivers, X11
-├── docker/     # Docker Engine, containerd, runc, plugins
-├── test/       # Experimental
-└── python/     # Paquetes y librerías Python
-```
-
-Los lenguajes solo se separan en su propio directorio cuando acumulan
-muchas recetas (p. ej. Python, 16). Lua (5) y el resto de lenguajes con
-una o dos recetas permanecen en `core/`/`extra/`.
+- `main`: recetas verificadas.
+- `testing`: candidatos en verificación antes de pasar a `main`.
 
 ## Paquete
 
 ```
 paquete/
 ├── version      # "1.2.3 1" (versión release)
-├── sources      # URLs + parches locales (uno por línea)
-├── checksums    # Blake3 (b3sum -l 33), NO SHA256
-├── depends      # Runtime: "libfoo", Build-only: "cmake make"
-├── build        # Script shell ejecutable ($1=DESTDIR, $2=versión)
-├── patches/     # Parches opcionales
-├── files/       # Archivos auxiliares
-└── manifest     # Se genera automáticamente
+├── sources      # URLs HTTPS y archivos locales, uno por línea
+├── checksums    # Blake3 33 bytes (66 hex), uno por source no-git
+├── depends      # runtime: "libfoo"; build-only: "cmake make"
+├── build        # #!/bin/sh -e, $1=DESTDIR, $2=versión
+├── patches/     # parches, aplicados con -p1
+└── files/       # archivos auxiliares
 ```
 
-## Formatos clave
+Regenerar checksums con `kiss checksum <paquete>` (`kiss c`). Se usa Blake3
+de 33 bytes, nunca SHA256. `install` es el de BusyBox (sin `-C` ni `-T`), el
+toolchain es clang (`CC=cc`, `CXX=c++`) y libc es musl.
 
-**version**: `1.2.3 1` — release se incrementa sin cambio de versión
-
-**sources**:
-```
-https://ejemplo.com/paquete-1.2.3.tar.gz
-patches/fix-musl.patch          # Se copia plano al build dir
-```
-
-**depends**:
-```
-cmake make              # Build-only
-openssl                 # Runtime
-```
-
-**build**:
-```sh
-#!/bin/sh -e
-export DESTDIR="$1"
-patch -p1 < fix-musl.patch
-./configure --prefix=/usr
-make
-make DESTDIR="$1" install
-```
-
-## Restricciones
-
-### Toolchain
-- `CC=cc` → clang, `CXX=c++` → clang++
-- NO gcc/g++, parchear builds que lo fuerzan
-
-### musl
-- NO glibc, parches comunes: `fix-musl.patch`, `no-gcc.patch`
-- Librerías BSD: `libedit` en vez de `libreadline`
-
-### BusyBox
-- `install` sin `-C` ni `-T` de GNU
-- `ash` es el shell del sistema
-
-### Checksums
-- **Blake3** 33 bytes (66 hex chars)
-- `kiss checksum paquete` para regenerar
-- Paquetes con fuentes solo git no llevan archivo `checksums`
-- **NO SHA256** (rechazado desde 2024)
-
-## KISS_PATH
-
-```sh
-export KISS_PATH="$HOME/proyectos/sprint/core"
-export KISS_PATH="$KISS_PATH:$HOME/proyectos/sprint/extra"
-export KISS_PATH="$KISS_PATH:$HOME/proyectos/sprint/xorg"
-export KISS_PATH="$KISS_PATH:$HOME/proyectos/sprint/docker"
-export KISS_PATH="$KISS_PATH:$HOME/proyectos/sprint/test"
-export KISS_PATH="$KISS_PATH:$HOME/proyectos/sprint/python"
-```
-
-Prioridad: izquierda > derecha. `kiss search` sigue el orden.
-
-## Rutas
-
-| Ruta | Descripción |
-|------|-------------|
-| `/var/db/kiss/installed/` | Paquetes instalados |
-| `~/.cache/kiss/sources/` | Fuentes descargadas |
-| `~/.cache/kiss/logs/` | Logs de build |
+Los paquetes con servicio runit instalan su `/etc/sv/<servicio>/run`; el
+enlace en `/var/service` y la configuración concreta quedan del lado del
+usuario.
