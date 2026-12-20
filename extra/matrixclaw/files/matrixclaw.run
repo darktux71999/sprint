@@ -1,0 +1,6 @@
+#!/bin/sh
+# Servicio runit de matrixclaw (daemon local: API 127.0.0.1:18080, Telegram, TUI).
+# matrixclawd lee ~/.config/matrixclaw/setup.json y daemon.env del usuario.
+export HOME=/home/darktux
+export USER=darktux
+exec chpst -u darktux /usr/bin/matrixclawd 2>&1

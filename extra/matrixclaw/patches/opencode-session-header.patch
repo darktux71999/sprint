@@ -1,0 +1,76 @@
+--- a/internal/providers/ai/openaicompat/config.go
++++ b/internal/providers/ai/openaicompat/config.go
+@@ -2,6 +2,7 @@
+ 
+ import (
+ 	"context"
++	"net/url"
+ 	"strings"
+ 	"sync"
+ 
+@@ -16,7 +17,10 @@
+ 	promptCacheKey      bool
+ 	contentCacheControl bool
+ 	headers             map[string]string
+-	maxTokensLimit      maxTokensLimitState
++	// sendOpencodeSessionHeader reports x-opencode-session on chat requests
++	// with the conversation key; only OpenCode Go requires it.
++	sendOpencodeSessionHeader bool
++	maxTokensLimit            maxTokensLimitState
+ }
+ 
+ // maxTokensLimitState remembers a gateway's rejection of the output-limit
+@@ -55,6 +59,17 @@
+ 	}
+ }
+ 
++// wantsOpencodeSessionHeader reports whether chat requests to rawURL must
++// carry x-opencode-session: only the OpenCode Go inference endpoint
++// requires a stable per-conversation session id.
++func wantsOpencodeSessionHeader(rawURL string) bool {
++	parsed, err := url.Parse(strings.TrimSpace(rawURL))
++	if err != nil {
++		return false
++	}
++	return strings.EqualFold(strings.TrimSpace(parsed.Hostname()), "opencode.ai")
++}
++
+ func New(_ context.Context, cfg providers.RuntimeConfig) (providers.Runtime, error) {
+ 	base := providers.NewRuntimeBase(cfg, providers.TypeOpenAICompat, providers.DefaultOpenAICompatModel)
+ 	if err := base.RequireKeyAndURL("openaicompat"); err != nil {
+@@ -66,13 +81,14 @@
+ 	}
+ 	chatOptions := providers.ResolveOpenAIChatOptions(cfg.ProviderID, base.BaseURL, base.Model)
+ 	return &Runtime{
+-		RuntimeBase:         base,
+-		endpoint:            strings.TrimRight(base.BaseURL, "/") + "/chat/completions",
+-		reasoningEffort:     reasoningEffort,
+-		useCompletionMax:    chatOptions.MaxCompletionTokens,
+-		promptCacheKey:      chatOptions.PromptCacheKey,
+-		contentCacheControl: chatOptions.ContentCacheControl,
+-		headers:             chatOptions.Headers,
++		RuntimeBase:               base,
++		endpoint:                  strings.TrimRight(base.BaseURL, "/") + "/chat/completions",
++		reasoningEffort:           reasoningEffort,
++		useCompletionMax:          chatOptions.MaxCompletionTokens,
++		promptCacheKey:            chatOptions.PromptCacheKey,
++		contentCacheControl:       chatOptions.ContentCacheControl,
++		headers:                   chatOptions.Headers,
++		sendOpencodeSessionHeader: wantsOpencodeSessionHeader(base.BaseURL),
+ 	}, nil
+ }
+ 
+--- a/internal/providers/ai/openaicompat/chat.go
++++ b/internal/providers/ai/openaicompat/chat.go
+@@ -37,6 +37,11 @@
+ 		httpReq.Header.Set("Content-Type", "application/json")
+ 		httpReq.Header.Set("Accept", "application/json")
+ 		applyDefaultHeaders(httpReq, r.headers)
++		if r.sendOpencodeSessionHeader {
++			if sessionID := strings.TrimSpace(request.CacheKey); sessionID != "" {
++				httpReq.Header.Set("X-Opencode-Session", sessionID)
++			}
++		}
+ 		if payload.Stream {
+ 			httpReq.Header.Set("Accept", "text/event-stream")
+ 		}

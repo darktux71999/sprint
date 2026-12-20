@@ -1,0 +1,35 @@
+#!/bin/sh -e
+# matrixclaw: asistente local en Go, TUI + daemon + Telegram, SQLite puro (modernc), sin cgo.
+# Necesita red para bajar modulos.
+# -buildvcs=false: el tarball no trae .git y go aborta el stamp VCS.
+
+export DESTDIR="$1"
+
+# Parche local: x-opencode-session para OpenCode Go (el endpoint
+# https://opencode.ai/inference/go exige un session id estable por
+# conversacion y el cliente no lo mandaba -> 400 en chat).
+patch -p1 < opencode-session-header.patch
+
+CGO_ENABLED=0 \
+go build -trimpath -buildvcs=false \
+    -ldflags "-s -w -X github.com/Suren878/matrixclaw/internal/version.Version=v$2" \
+    -o matrixclaw ./cmd/matrixclaw
+
+CGO_ENABLED=0 \
+go build -trimpath -buildvcs=false \
+    -ldflags "-s -w -X github.com/Suren878/matrixclaw/internal/version.Version=v$2" \
+    -o matrixclawd ./cmd/matrixclawd
+
+CGO_ENABLED=0 \
+go build -trimpath -buildvcs=false \
+    -ldflags "-s -w -X github.com/Suren878/matrixclaw/internal/version.Version=v$2" \
+    -o matrixclaw-telephony-gateway ./cmd/matrixclaw-telephony-gateway
+
+mkdir -p "$1/usr/bin"
+install -Dm755 matrixclaw "$1/usr/bin/matrixclaw"
+install -Dm755 matrixclawd "$1/usr/bin/matrixclawd"
+install -Dm755 matrixclaw-telephony-gateway "$1/usr/bin/matrixclaw-telephony-gateway"
+
+# Servicio runit: habilitar con `ln -s /etc/sv/matrixclaw /var/service/matrixclaw`.
+install -Dm755 matrixclaw.run "$1/etc/sv/matrixclaw/run"
+ln -sf /run/runit/supervise.matrixclaw "$1/etc/sv/matrixclaw/supervise"
