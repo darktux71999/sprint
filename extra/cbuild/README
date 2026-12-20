@@ -1,35 +1,38 @@
 cbuild
 ________________________________________________________________________________
 
-Ejecuta una compilacion dentro de un cgroup con presupuesto de memoria y un
-gobernador que congela el build cuando se acerca al limite, dejando que los
-jobs en curso terminen mientras se libera memoria.
+Runs a build inside a cgroup with a memory budget and a governor that freezes
+the build when it approaches the limit, letting in-flight jobs finish while
+memory is freed.
 
-Objetivo: Xorg, zutty, el navegador y el resto del software interactivo viven
-en el cgroup raiz (sin tope) y no sufren. El build usa "lo que sobre", puede
-tirar de zram (compresion) y, al acercarse al umbral, deja de lanzar trabajos
-nuevos; si aun asi se pasa, el OOM actua SOLO dentro de su cgroup.
+Goal: Xorg, zutty, the browser and the rest of the interactive software live
+in the root cgroup (uncapped) and do not suffer. The build uses "whatever is
+left", can lean on zram (compression), and as it approaches the threshold stops
+launching new jobs; if it still exceeds it, the OOM acts ONLY inside its
+cgroup.
 
-Requisitos (una vez):
-- Kernel con CONFIG_CGROUPS=y y CONFIG_MEMCG=y.
-- cgroup2 montado; en /etc/fstab:
+Requirements (one time):
+- Kernel with CONFIG_CGROUPS=y and CONFIG_MEMCG=y.
+- cgroup2 mounted; in /etc/fstab:
       cgroup2 /sys/fs/cgroup cgroup2 defaults 0 0
-- Como usuario normal: el hook cgroup-delegate.boot de sprint-config crea y
-  delega /sys/fs/cgroup/user en cada arranque. Sin el, corre cbuild como
-  root (o ejecuta a mano los chown que indica cbuild al fallar).
+- As a regular user: the cgroup-delegate.boot hook from sprint-config creates
+  and delegates /sys/fs/cgroup/user on every boot. Without it, run cbuild as
+  root (or run the chown commands cbuild prints on failure by hand).
 
-Uso:
-  cbuild [opciones] -- comando [args]
+Usage:
+  cbuild [options] -- command [args]
 
-  -H MiB  memory.high (estrangulamiento suave)  default: RAM - reserva
-  -M MiB  memory.max  (borde duro, OOM solo aqui) default: high + 768
-  -S MiB  memory.swap.max (zram para el build)  default: 4096
-  -s PCT  congelar al superar PCT%% de high     default: 100
-  -u PCT  descongelar bajo PCT%% de high        default: 78
-  -R MiB  reserva para el escritorio            default: 2560
-  -F      congelar todo el grupo (default: solo el lanzador)
+  -H MiB  memory.high (soft throttling)          default: RAM - reserve
+  -M MiB  memory.max  (hard edge, OOM only here) default: high + 768
+  -S MiB  memory.swap.max (zram for the build)   default: 4096
+  -s PCT  freeze above PCT%% of high            default: 100
+  -u PCT  unfreeze below PCT%% of high          default: 78
+  -R MiB  reserve for the desktop                default: 2560
+  -F      freeze the whole group (default: launcher only)
 
-Ejemplos:
+Examples:
   cbuild -- kiss build llvm
   cbuild -H 4608 -M 5376 -S 6144 -- make -j14
-  cbuild -F -- rustc ...        # pausa total del grupo al llegar al umbral
+  cbuild -F -- rustc ...        # full pause of the group at the threshold
+
+Spanish version: [README-es](README-es).

@@ -1,30 +1,29 @@
 docker
 ________________________________________________________________________________
 
-Empaquetado de Docker Engine para Sprint (musl + LLVM, sin glibc ni systemd).
-Todo lo especifico de contenedores vive en este directorio; las bibliotecas
-genericas que ya existian (libseccomp, libmnl, libedit) siguen en core/ y
-extra/.
+Docker Engine packaging for Sprint (musl + LLVM, no glibc or systemd).
+Everything container-specific lives in this directory; the generic libraries
+that already existed (libseccomp, libmnl, libedit) remain in core/ and extra/.
 
-Paquetes
+Packages
 --------
 
-| receta           | version  | contenido                                  |
+| recipe           | version  | contents                                   |
 | ---------------- | -------- | ------------------------------------------ |
-| runc             | 1.5.3    | runtime OCI de bajo nivel                  |
-| containerd       | 2.4.2    | daemon, ctr, shim-runc-v2, containerd-stress |
-| tini             | 0.19.0   | tini y tini-static (docker-init)           |
-| docker-cli       | 29.10.1  | cliente `docker`, completions y man pages  |
-| docker           | 29.10.1  | dockerd, docker-proxy y servicio runit     |
-| docker-compose   | 5.8.1    | plugin `docker compose`                    |
-| docker-buildx    | 0.39.1   | plugin `docker buildx`                     |
-| libnftnl         | 1.3.2    | dependencia de nftables                    |
-| nftables         | 1.1.7    | nft(8) para el backend nftables             |
+| runc             | 1.6.1    | low-level OCI runtime                      |
+| containerd       | 2.4.3    | daemon, ctr, shim-runc-v2, containerd-stress |
+| tini             | 0.19.0   | tini and tini-static (docker-init)         |
+| docker-cli       | 29.10.2  | `docker` client, completions and man pages |
+| docker           | 29.10.2  | dockerd, docker-proxy and runit service    |
+| docker-compose   | 5.8.1    | `docker compose` plugin                    |
+| docker-buildx    | 0.39.1   | `docker buildx` plugin                     |
+| libnftnl         | 1.3.2    | nftables dependency                        |
+| nftables         | 1.1.7    | nft(8) for the nftables backend            |
 
-Orden de construccion
----------------------
+Build order
+-----------
 
-KISS resuelve el orden solo; basta con anadir el directorio al KISS_PATH:
+KISS resolves the order by itself; just add the directory to KISS_PATH:
 
     export KISS_PATH="$HOME/proyectos/sprint/docker"
     export KISS_PATH="$KISS_PATH:$HOME/proyectos/sprint/core"
@@ -35,47 +34,47 @@ KISS resuelve el orden solo; basta con anadir el directorio al KISS_PATH:
 
     kiss b tini runc containerd docker-cli docker docker-compose docker-buildx
 
-Estado del kernel (importante)
-------------------------------
+Kernel state (important)
+------------------------
 
-El kernel 7.3.4 actual no trae las opciones que Docker necesita para su modo
-normal:
+The current 7.3.4 kernel does not include the options Docker needs for its
+normal mode:
 
     OVERLAY_FS, VETH, BRIDGE, BRIDGE_NETFILTER, NF_TABLES,
     IP_NF_*, MEMCG, USER_NS, CGROUP_BPF, BPF_SYSCALL
 
-Por eso el paquete `docker` instala un daemon.json conservador:
+That is why the `docker` package installs a conservative daemon.json:
 
-    storage-driver = vfs      (sin overlay2)
-    bridge = none             (sin red bridge; usar --network host)
+    storage-driver = vfs      (no overlay2)
+    bridge = none             (no bridge network; use --network host)
     iptables / ip6tables = false
 
-Tambien instala `/etc/sysctl.d/90-docker.conf` con `net.ipv4.ip_forward=1`
-(necesario para crear el bridge) y un hook de arranque
-`/etc/rc.d/cgroup-v1.boot` que monta cgroup v1 con el controlador `devices`.
-Los hooks de `/etc/rc.d` los ejecuta rc.boot con `.` (source), asi que usan
-`return`, nunca `exit`, para no abortar los hooks que vienen despues (teclado,
-red, etc.). Con cgroup v2, runc falla al programar el filtro de dispositivos
-porque el kernel no tiene BPF:
+It also installs `/etc/sysctl.d/90-docker.conf` with `net.ipv4.ip_forward=1`
+(needed to create the bridge) and a boot hook
+`/etc/rc.d/cgroup-v1.boot` that mounts cgroup v1 with the `devices`
+controller. Hooks in `/etc/rc.d` are sourced by rc.boot with `.`, so they use
+`return`, never `exit`, to avoid aborting the hooks that come after them
+(keyboard, network, etc.). With cgroup v2, runc fails to program the device
+filter because the kernel has no BPF:
 
     bpf_prog_query(BPF_CGROUP_DEVICE) failed: bpf: function not implemented
 
-Para tener el Docker completo (overlay2, bridge, límites de memoria y cgroup
-v2) se reconstruye el kernel con el fragmento incluido:
+To get full Docker (overlay2, bridge, memory limits and cgroup v2), rebuild
+the kernel with the included fragment:
 
     doas docker/kernel/apply-kernel-config.sh /usr/src/linux-7.3.4
     doas make -C /usr/src/linux-7.3.4 -j"$(nproc)" bzImage
     doas docker/kernel/install-kernel.sh /usr/src/linux-7.3.4
 
-El instalador deja `/boot/vmlinuz-7.3.4-docker` y anade una entrada
-`/sprint 7.3.4-docker` a Limine sin cambiar la entrada por defecto. Tras
-reiniciar y elegir esa entrada:
+The installer leaves `/boot/vmlinuz-7.3.4-docker` and adds a
+`/sprint 7.3.4-docker` entry to Limine without changing the default entry.
+After rebooting and selecting that entry:
 
     doas docker/kernel/post-reboot.sh
 
-Ese script comprueba que el kernel tiene `CONFIG_CGROUP_BPF`, para OpenClaw y
-dockerd, conserva `/var/lib/docker` como `/var/lib/docker.vfs`, escribe el
-`daemon.json` definitivo:
+That script verifies the kernel has `CONFIG_CGROUP_BPF`, for OpenClaw and
+dockerd, keeps `/var/lib/docker` as `/var/lib/docker.vfs`, writes the final
+`daemon.json`:
 
     {
         "firewall-backend": "nftables",
@@ -83,45 +82,48 @@ dockerd, conserva `/var/lib/docker` como `/var/lib/docker.vfs`, escribe el
         "log-opts": { "max-size": "10m", "max-file": "3" }
     }
 
-y activa `/etc/sv/docker` en runit. El hook `/etc/rc.d/cgroup-v1.boot` detecta
-`CONFIG_CGROUP_BPF` en el kernel nuevo y monta cgroup v2 automaticamente; en
-el kernel viejo sigue usando cgroup v1. El fragmento tambien habilita
-`OVERLAY_FS`, `VETH`, `BRIDGE`, `BRIDGE_NETFILTER`, `NF_TABLES`, `MEMCG`,
-`USER_NS` y las familias nftables/iptables que Docker necesita.
+and enables `/etc/sv/docker` in runit. The `/etc/rc.d/cgroup-v1.boot` hook
+detects `CONFIG_CGROUP_BPF` on the new kernel and mounts cgroup v2
+automatically; on the old kernel it keeps using cgroup v1. The fragment also
+enables `OVERLAY_FS`, `VETH`, `BRIDGE`, `BRIDGE_NETFILTER`, `NF_TABLES`,
+`MEMCG`, `USER_NS` and the nftables/iptables families Docker needs.
 
-Nota al cambiar de vfs a overlay2: Docker no migra el almacenamiento entre
-drivers. El script aparta `/var/lib/docker` en vez de borrarlo. Las imagenes
-se vuelven a descargar; el estado de OpenClaw vive en `~/openclaw/state` y
-`~/openclaw/secrets`, no en `/var/lib/docker`, asi que no se pierde.
+Note when switching from vfs to overlay2: Docker does not migrate storage
+between drivers. The script moves `/var/lib/docker` aside instead of deleting
+it. Images are downloaded again; OpenClaw state lives in `~/openclaw/state`
+and `~/openclaw/secrets`, not in `/var/lib/docker`, so it is not lost.
 
-Servicios
----------
+Services
+--------
 
     ln -s /etc/sv/docker /var/service/docker
-    # opcional, si se quiere containerd separado:
+    # optional, if a separate containerd is wanted:
     ln -s /etc/sv/containerd /var/service/containerd
 
-dockerd arranca su propio containerd si no encuentra uno escuchando en
-/run/containerd/containerd.sock; por eso el servicio docker es suficiente.
+dockerd starts its own containerd if it does not find one listening on
+/run/containerd/containerd.sock; the docker service is enough.
 
-Grupo docker
+Docker group
 ------------
 
-El post-install crea el grupo `docker`. Para usar el socket sin doas:
+The post-install script creates the `docker` group. To use the socket without
+doas:
 
-    adduser <usuario> docker
+    adduser <user> docker
 
-(y volver a iniciar sesion para refrescar los grupos).
+(and log in again to refresh groups).
 
 OpenClaw
 --------
 
-Con Docker funcionando, un Gateway de OpenClaw se puede levantar con la imagen
-oficial. El kernel actual obliga a usar red del host:
+With Docker working, an OpenClaw Gateway can be started with the official
+image. The current kernel requires using the host network:
 
     cd ~/openclaw
     doas docker compose up -d
 
-El estado, workspace y secretos quedan en `~/openclaw/state` y
-`~/openclaw/secrets`; el token del Control UI esta en `~/openclaw/.env`.
-El panel queda en http://127.0.0.1:18789/.
+State, workspace and secrets live in `~/openclaw/state` and
+`~/openclaw/secrets`; the Control UI token is in `~/openclaw/.env`.
+The panel is at http://127.0.0.1:18789/.
+
+Spanish version: [README-es.md](README-es.md).

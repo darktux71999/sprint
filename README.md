@@ -1,34 +1,35 @@
-# Sprint — recetas KISS Linux (musl + LLVM)
+# Sprint — KISS Linux recipes (musl + LLVM)
 
-Repositorio personal de recetas para KISS Linux sobre musl y LLVM/Clang.
-No es una distribución lista para instalar ni un proyecto con soporte: sirve
-como referencia y para reutilizar paquetes.
+Personal repository of recipes for KISS Linux on musl and LLVM/Clang.
+It is not a ready-to-install distribution and has no support: it serves as a
+reference and for reusing packages.
 
-La configuración personal del sistema (red, teclado, zram, sysctl, servicios
-de hardware, etc.) no está incluida. Cada usuario parte de un KISS base y
-aporta la suya; las recetas de `core/`, `extra/`, `xorg/`, `docker/`,
-`python/` y `test/` son la parte reutilizable.
+Personal system configuration (network, keyboard, zram, sysctl, hardware
+services, etc.) is not included. Each user starts from a base KISS system and
+provides their own; the recipes under `core/`, `extra/`, `xorg/`, `docker/`,
+`python/` and `test/` are the reusable part.
 
-- `main`: recetas verificadas.
-- `testing`: candidatos en verificación antes de pasar a `main`.
+- `main`: verified recipes.
+- `testing`: candidates being verified before moving to `main`.
 
-## Paquete
+## Package
 
 ```
-paquete/
-├── version      # "1.2.3 1" (versión release)
-├── sources      # URLs HTTPS y archivos locales, uno por línea
-├── checksums    # Blake3 33 bytes (66 hex), uno por source no-git
+package/
+├── version      # "1.2.3 1" (version release)
+├── sources      # HTTPS URLs and local files, one per line
+├── checksums    # Blake3 33 bytes (66 hex), one per non-git source
 ├── depends      # runtime: "libfoo"; build-only: "cmake make"
-├── build        # #!/bin/sh -e, $1=DESTDIR, $2=versión
-├── patches/     # parches, aplicados con -p1
-└── files/       # archivos auxiliares
+├── build        # #!/bin/sh -e, $1=DESTDIR, $2=version
+├── patches/     # patches, applied with -p1
+└── files/       # auxiliary files
 ```
 
-Regenerar checksums con `kiss checksum <paquete>` (`kiss c`). Se usa Blake3
-de 33 bytes, nunca SHA256. `install` es el de BusyBox (sin `-C` ni `-T`), el
-toolchain es clang (`CC=cc`, `CXX=c++`) y libc es musl.
+Regenerate checksums with `kiss checksum <package>` (`kiss c`). Blake3 of
+33 bytes is used, never SHA256. `install` is BusyBox's (no `-C` or `-T`), the
+toolchain is clang (`CC=cc`, `CXX=c++`) and libc is musl.
 
-Los paquetes con servicio runit instalan su `/etc/sv/<servicio>/run`; el
-enlace en `/var/service` y la configuración concreta quedan del lado del
-usuario.
+Packages with a runit service install their `/etc/sv/<service>/run`; the
+link in `/var/service` and specific configuration remain with the user.
+
+Spanish version: [README-es.md](README-es.md).
