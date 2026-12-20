@@ -11,11 +11,11 @@ Paquetes
 
 | receta           | version  | contenido                                  |
 | ---------------- | -------- | ------------------------------------------ |
-| runc             | 1.5.3    | runtime OCI de bajo nivel                  |
-| containerd       | 2.4.2    | daemon, ctr, shim-runc-v2, containerd-stress |
+| runc             | 1.6.1    | runtime OCI de bajo nivel                  |
+| containerd       | 2.4.3    | daemon, ctr, shim-runc-v2, containerd-stress |
 | tini             | 0.19.0   | tini y tini-static (docker-init)           |
-| docker-cli       | 29.10.1  | cliente `docker`, completions y man pages  |
-| docker           | 29.10.1  | dockerd, docker-proxy y servicio runit     |
+| docker-cli       | 29.10.2  | cliente `docker`, completions y man pages  |
+| docker           | 29.10.2  | dockerd, docker-proxy y servicio runit     |
 | docker-compose   | 5.8.1    | plugin `docker compose`                    |
 | docker-buildx    | 0.39.1   | plugin `docker buildx`                     |
 | libnftnl         | 1.3.2    | dependencia de nftables                    |
