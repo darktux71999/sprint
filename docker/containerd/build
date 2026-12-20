@@ -9,7 +9,7 @@ make binaries \
     BUILDTAGS=seccomp \
     SHIM_CGO_ENABLED=1 \
     VERSION="v$2" \
-    REVISION="b7a25261e029d68978bbf290df0a62fc819b3c51"
+    REVISION="4c315d1b6e22360ebab31214e9e4302f503988df"
 
 install -Dm755 bin/containerd             "$1/usr/bin/containerd"
 install -Dm755 bin/containerd-shim-runc-v2 "$1/usr/bin/containerd-shim-runc-v2"
