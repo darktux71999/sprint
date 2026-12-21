@@ -1,0 +1,47 @@
+#!/bin/sh -e
+# opencode-telegram-bot: cliente Telegram para OpenCode (dist npm + deps).
+# Requiere red: `npm install` baja las dependencias de runtime.
+# Se bundlea con bun a un solo JS + worker; better-sqlite3 trae binario
+# prebuilt linuxmusl-x64, no compila nativo. Sin bundle, el manifest de
+# node_modules tiene ~8k ficheros y pkg_conflicts de KISS (grep de BusyBox)
+# tarda varios minutos.
+
+# Servicio runit: habilitar con
+# `ln -s /etc/sv/opencode-telegram-bot /var/service/opencode-telegram-bot`.
+install -Dm755 opencode-telegram.run \
+    "$1/etc/sv/opencode-telegram-bot/run"
+ln -sf /run/runit/supervise.opencode-telegram-bot \
+    "$1/etc/sv/opencode-telegram-bot/supervise"
+
+npm install --omit=dev --no-audit --no-fund --no-package-lock
+
+app="$1/usr/lib/opencode-telegram-bot"
+mkdir -p "$app/dist/runtime" "$app/node_modules"
+
+# abort-controller queda externo: bun renombra la clase AbortSignal a
+# AbortSignal2 (colision de nombre) y node-fetch v2 la rechaza por
+# constructor.name.
+bun build dist/cli.js --target=node \
+    --outfile="$app/dist/runtime/cli.js" \
+    --external better-sqlite3 --external abort-controller
+bun build dist/app/services/tts-wav-worker.js --target=node \
+    --outfile="$app/dist/runtime/tts-wav-worker.js"
+
+cp package.json "$app/package.json"
+cp -r node_modules/abort-controller node_modules/event-target-shim \
+    "$app/node_modules/"
+
+# better-sqlite3: solo lib + prebuilt musl x64.
+sqlite="$app/node_modules/better-sqlite3"
+mkdir -p "$sqlite/prebuilds"
+cp -r node_modules/better-sqlite3/lib \
+    node_modules/better-sqlite3/package.json "$sqlite/"
+cp node_modules/better-sqlite3/prebuilds/linuxmusl-x64.node "$sqlite/prebuilds/"
+
+install -Dm644 LICENSE \
+    "$1/usr/share/licenses/opencode-telegram-bot/LICENSE"
+
+install -Dm755 /dev/stdin "$1/usr/bin/opencode-telegram" <<'EOF'
+#!/bin/sh
+exec node /usr/lib/opencode-telegram-bot/dist/runtime/cli.js "$@"
+EOF

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Servicio runit de opencode-telegram-bot (OpenCode V2 local).
+# Config del usuario en ~/.config/opencode-telegram-bot/.env.
+export HOME=/home/darktux
+export USER=darktux
+exec chpst -u darktux /usr/bin/opencode-telegram start 2>&1
