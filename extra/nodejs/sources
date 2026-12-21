@@ -1,3 +1,4 @@
-https://nodejs.org/download/release/v26.13.1/node-v26.13.1.tar.xz
+https://nodejs.org/download/release/v26.15.1/node-v26.15.1.tar.xz
 patches/libc++-malloc.patch
+patches/llvm23-transitive.patch
 patches/no-libatomic.patch
