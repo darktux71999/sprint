@@ -4,7 +4,11 @@
 install -Dm755 kiss "$1/usr/bin/kiss"
 
 for f in contrib/kiss-*; do
+    case $f in *.c) continue ;; esac
     install -Dm755 "$f" "$1/usr/bin/${f##*/}"
 done
+
+cc $CFLAGS -std=c99 -O2 contrib/kiss-install-helper.c -o kiss-install-helper
+install -Dm755 kiss-install-helper "$1/usr/bin/kiss-install-helper"
 
 install -Dm644 README "$1/usr/share/doc/kiss-sprint/README"
