@@ -1,0 +1,90 @@
+#!/bin/sh
+# Pruebas herméticas de tools/ccwrap.c.
+# Compila el wrapper en un directorio temporal y usa un compilador falso.
+
+set -e
+
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+src="$here/../../tools/ccwrap.c"
+cc=${CC:-cc}
+fail=0
+
+check() {
+    desc=$1 expected=$2 actual=$3
+    if [ "$expected" = "$actual" ]; then
+        printf 'ok   %s\n' "$desc"
+    else
+        printf 'FAIL %s (esperado: %s, obtenido: %s)\n' "$desc" "$expected" "$actual"
+        fail=1
+    fi
+}
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/ccwrap-test.XXXXXX")
+trap 'rm -rf "$tmpdir"' EXIT
+
+"$cc" -O2 -Wall -Wextra -o "$tmpdir/ccwrap" "$src"
+cat > "$tmpdir/fakecc" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$@" > "$FAKE_ARGS"
+exit "${FAKE_EXIT:-0}"
+EOF
+chmod +x "$tmpdir/fakecc"
+
+log="$tmpdir/log.tsv"
+args="$tmpdir/args"
+
+rc=0
+FAKE_ARGS=$args FAKE_EXIT=42 CCWRAP_LOG=$log CCWRAP_TAG=firefox \
+    "$tmpdir/ccwrap" "$tmpdir/fakecc" -c foo.c -o foo.o || rc=$?
+check "propaga el codigo de salida del compilador" 42 "$rc"
+check "clasifica -c como compile" compile "$(cut -f2 "$log" | head -1)"
+check "guarda el tag" firefox "$(cut -f1 "$log" | head -1)"
+check "guarda el compilador base" fakecc "$(cut -f3 "$log" | head -1)"
+check "guarda el codigo en el log" 42 "$(cut -f8 "$log" | head -1)"
+case $(cut -f7 "$log" | head -1) in
+    ''|*[!0-9]*) check "maxrss es numerico" numeric "no-numerico" ;;
+    *) check "maxrss es numerico" numeric numeric ;;
+esac
+grep -Fx -- '-c' "$args" >/dev/null
+check "pasa -c al compilador real" 0 "$?"
+grep -Fx -- 'foo.c' "$args" >/dev/null
+check "pasa el fuente al compilador real" 0 "$?"
+
+rc=0
+FAKE_ARGS=$args FAKE_EXIT=0 CCWRAP_LOG=$log CCWRAP_TAG=firefox \
+    "$tmpdir/ccwrap" "$tmpdir/fakecc" foo.o -o foo || rc=$?
+check "clasifica enlace como link" link "$(cut -f2 "$log" | tail -1)"
+check "exit 0 se propaga" 0 "$rc"
+
+rc=0
+FAKE_ARGS=$args FAKE_EXIT=0 CCWRAP_LOG=$log CCWRAP_TAG=firefox \
+    "$tmpdir/ccwrap" "$tmpdir/fakecc" -E foo.c || rc=$?
+check "clasifica -E como preprocess" preprocess "$(cut -f2 "$log" | tail -1)"
+
+printf -- '-c\nfoo.c\n-o\nfoo.o\n' > "$tmpdir/args.rsp"
+rc=0
+FAKE_ARGS=$args FAKE_EXIT=0 CCWRAP_LOG=$log CCWRAP_TAG=firefox \
+    "$tmpdir/ccwrap" "$tmpdir/fakecc" "@$tmpdir/args.rsp" || rc=$?
+check "lee -c de un response file para clasificar" compile "$(cut -f2 "$log" | tail -1)"
+grep -Fx -- "@$tmpdir/args.rsp" "$args" >/dev/null
+check "pasa el response file sin expandir" 0 "$?"
+
+rc=0
+FAKE_ARGS=$args FAKE_EXIT=7 \
+    "$tmpdir/ccwrap" "$tmpdir/fakecc" -c foo.c -o foo.o || rc=$?
+check "sin CCWRAP_LOG propaga el codigo" 7 "$rc"
+
+printf 'int x;\n' > "$tmpdir/t.c"
+rc=0
+CCWRAP_LOG=$log CCWRAP_TAG=real "$tmpdir/ccwrap" "$cc" -c "$tmpdir/t.c" -o "$tmpdir/t.o" || rc=$?
+check "compila de verdad con el compilador del sistema" 0 "$rc"
+[ -f "$tmpdir/t.o" ]
+check "genera el objeto con el wrapper" 0 "$?"
+check "clasifica el compile real" compile "$(cut -f2 "$log" | tail -1)"
+
+if [ "$fail" -eq 0 ]; then
+    echo "ccwrap: todas las pruebas pasan"
+else
+    echo "ccwrap: hay fallos" >&2
+    exit 1
+fi
