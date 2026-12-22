@@ -1,4 +1,6 @@
+cmake make
 libedit
+ninja make
 python
 zlib
 zstd

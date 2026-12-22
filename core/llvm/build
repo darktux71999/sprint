@@ -81,7 +81,7 @@ EXTRA_CXX_FLAGS=
 EXTRA_LD_FLAGS=
 
 configure() {
-    cmake -S "$SRC_ROOT/llvm" \
+    cmake -G Ninja -S "$SRC_ROOT/llvm" \
         -DCMAKE_C_FLAGS="$base_cflags $EXTRA_C_FLAGS" \
         -DCMAKE_CXX_FLAGS="$base_cxxflags $EXTRA_CXX_FLAGS" \
         -DCMAKE_EXE_LINKER_FLAGS="$base_ldflags $EXTRA_LD_FLAGS" \
@@ -96,7 +96,19 @@ configure() {
         -DLLVM_LINK_LLVM_DYLIB=ON \
         -DLLVM_ENABLE_RTTI=ON \
         -DLLVM_ENABLE_EH=ON \
+        -DLLVM_ENABLE_ASSERTIONS=OFF \
+        -DLLVM_ENABLE_DUMP=OFF \
         -DLLVM_ENABLE_LLD=ON \
+        -DLLVM_ENABLE_ZLIB=FORCE_ON \
+        -DLLVM_ENABLE_ZSTD=FORCE_ON \
+        -DLLVM_ENABLE_LIBPFM=OFF \
+        -DLLVM_ENABLE_CURL=OFF \
+        -DLLVM_ENABLE_BINDINGS=OFF \
+        -DLLVM_ENABLE_OCAMLDOC=OFF \
+        -DLLVM_ENABLE_SPHINX=OFF \
+        -DLLVM_BUILD_DOCS=OFF \
+        -DLLVM_APPEND_VC_REV=OFF \
+        -DLLVM_PARALLEL_LINK_JOBS=1 \
         -DLLVM_INSTALL_BINUTILS_SYMLINKS=ON \
         -DLLVM_ENABLE_PROJECTS="clang;lld;bolt" \
         -DLLVM_ENABLE_RUNTIMES="compiler-rt;libunwind;libcxx;libcxxabi" \
@@ -118,9 +130,13 @@ configure() {
         -DLIBCXXABI_USE_COMPILER_RT=ON \
         -DLIBUNWIND_USE_COMPILER_RT=ON \
         -DCOMPILER_RT_USE_BUILTINS_LIBRARY=ON \
+        -DCOMPILER_RT_DEFAULT_TARGET_ONLY=ON \
         -DCOMPILER_RT_BUILD_SANITIZERS=OFF \
         -DCOMPILER_RT_BUILD_XRAY=OFF \
         -DCOMPILER_RT_BUILD_LIBFUZZER=OFF \
+        -DCOMPILER_RT_BUILD_GWP_ASAN=OFF \
+        -DCOMPILER_RT_BUILD_MEMPROF=OFF \
+        -DCOMPILER_RT_BUILD_CTX_PROFILE=OFF \
         -DCOMPILER_RT_BUILD_PROFILE=ON \
         -Wno-dev \
         "$@"
@@ -172,6 +188,7 @@ bolt_train() {
 # arbol configurado para otra.
 BUILD_ROOT="${LLVM_BUILD_DIR:-$HOME/.cache/llvm-build}"
 VERSION_TAG=$(printf '%s' "${2:-$(cat version)}" | tr ' ' '-')
+LLVM_MAJOR=$(printf '%s' "${2:-$(cat version)}" | cut -d. -f1)
 BUILD_DIR="$BUILD_ROOT/$VERSION_TAG"
 TRAIN_DIR="$BUILD_DIR/train"
 mkdir -p "$BUILD_DIR"
@@ -291,13 +308,13 @@ if [ "${LLVM_BOLT:-0}" = 1 ]; then
     BOLT="$BUILD_DIR/bin/llvm-bolt"
     MERGE_FDATA="$BUILD_DIR/bin/merge-fdata"
     FDATA_DIR="$BUILD_DIR/bolt-fdata"
-    # Solo el driver REAL del compilador (clang-22, ET_EXEC): medido el
+    # Solo el driver REAL del compilador (clang-<major>, ET_EXEC): medido el
     # 2026-10-23, el binario instrumentado solo escribe su .fdata al salir si
     # el binario no es PIE (caso ordinario/ET_EXEC); con un binario
     # PIE (lld) el runtime de instrumentacion no escribe nunca, aunque
     # corra el trabajo completo. clang++ etc. son otros nombres de
-    # clang-22: cmake --install los recopia como enlaces y heredan.
-    for bin in clang-22; do
+    # clang-<major>: cmake --install los recopia como enlaces y heredan.
+    for bin in "clang-$LLVM_MAJOR"; do
         [ -x "$BUILD_DIR/bin/$bin" ] || continue
         rm -rf "$FDATA_DIR" && mkdir -p "$FDATA_DIR"
         if ! "$BOLT" "$BUILD_DIR/bin/$bin" -instrument \
