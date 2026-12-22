@@ -1,0 +1,6 @@
+bison         make
+flex          make
+libelf
+openssl
+python        make
+zlib

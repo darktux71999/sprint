@@ -1,0 +1,14 @@
+#!/bin/sh -e
+# Linux 7.4 monolítico con configuración podada para el Ryzen de sprint.
+# El toolchain de KISS es LLVM (no hay GNU as), así que se compila con
+# LLVM=1 + LLVM_IAS=1. La config activa CONFIG_X86_NATIVE_CPU (-march=native)
+# y no usa LTO. CONFIG_MODULES no está activo: no hay módulos que instalar.
+
+cp config .config
+
+make LLVM=1 LLVM_IAS=1 olddefconfig
+make LLVM=1 LLVM_IAS=1 -j"${KISS_JOBS:-$(nproc)}" bzImage
+
+install -Dm644 arch/x86/boot/bzImage "$1/boot/vmlinuz-$2-ryzen"
+install -Dm644 System.map "$1/boot/System.map-$2-ryzen"
+install -Dm644 .config "$1/boot/config-$2-ryzen"
