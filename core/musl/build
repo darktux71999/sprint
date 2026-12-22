@@ -4,7 +4,7 @@
 # ---------------------------------------------------------
 # FASE 1: Preparar Mimalloc (el "injerto")
 # ---------------------------------------------------------
-echo ">>> Preparando Mimalloc 2.2.7..."
+echo ">>> Preparando Mimalloc 2.5.5..."
 # Copiamos el wrapper mimalloc.c dentro del árbol de mimalloc
 # El directorio mimalloc/ ya existe (git clone) y los archivos
 # mimalloc.c, mimalloc-verify-syms.sh ya están en el CWD
@@ -42,7 +42,7 @@ echo ">>> Configurando musl..."
 # mimalloc/src/mimalloc.c usando $(srcdir)/mimalloc/ y
 # verifica símbolos automáticamente
 echo ">>> Compilando musl + mimalloc..."
-make EXTRA_OBJ=./src/malloc/external/mimalloc.o
+make MALLOC_DIR=external EXTRA_OBJ=./src/malloc/external/mimalloc.o
 
 # ---------------------------------------------------------
 # FASE 6: Instalar
@@ -84,4 +84,4 @@ for tool in getconf getent iconv; do
     cc $CFLAGS "$tool.c" -o "$1/usr/bin/$tool"
 done
 
-echo ">>> ¡Build de musl 1.2.6 + mimalloc 2.2.7 completado!"
+echo ">>> ¡Build de musl 1.2.6 + mimalloc 2.5.5 completado!"
