@@ -1,0 +1,29 @@
+# tools/kiss_flags — flags extra por paquete o por lote para build-class.sh.
+#
+# Sintaxis:
+#   batch <lote> <paquete> [<paquete>...]
+#   <selector> <campo> <flags...>
+#
+# <selector> es un paquete (python) o @<lote> (@rust).
+# <campo> es: cflags | cxxflags | ldflags | rustflags | goamd64.
+# Las reglas se acumulan en el orden del archivo. Comentarios con # al inicio.
+#
+# Uso:
+#   eval "$(tools/build-class.sh heavy env <paquete>)"
+
+# --- lotes ---
+batch rust cbindgen fd-find ripgrep gh rust-bindgen matrixclaw
+batch go go searxgo gophertube
+
+# --- reglas ---
+# Python: -O3 y -fno-semantic-interposition ya viven en python/python/build.
+# Debian/Ubuntu usan -Bsymbolic-functions en el enlazado y NixOS midió ~6%
+# adicional en pyperformance junto con -Wl,-O1.
+python ldflags -Wl,-Bsymbolic-functions
+
+# Rust: código generado para la CPU del host (Ryzen y Xeon soportan
+# AVX2/FMA/BMI2). Se excluye rust/rustc, que se construye con su bootstrap.
+@rust rustflags -C target-cpu=native
+
+# Go: x86-64-v3 (AVX2/BMI2/FMA); Ryzen 2400GE y Xeon E5-2640 v3 lo soportan.
+@go goamd64 v3

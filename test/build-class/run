@@ -84,6 +84,49 @@ check "clase desconocida sale con 2" 2 "$rc"
 rc=0; "$tool" heavy no-such-field >/dev/null 2>&1 || rc=$?
 check "campo desconocido sale con 2" 2 "$rc"
 
+# Flags por paquete y por lote desde kiss_flags.
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/build-class-test.XXXXXX")
+trap 'rm -rf "$tmpdir"' EXIT
+cat > "$tmpdir/kiss_flags" <<'EOF'
+# comentario
+batch tools alpha beta
+@tools cflags -fno-plt
+alpha cflags -O3
+@tools rustflags -C target-cpu=native
+@tools goamd64 v3
+python ldflags -Wl,-Bsymbolic-functions
+EOF
+
+check "paquete + lote acumula cflags en orden" \
+    "-O2 -pipe -march=native -mtune=native -fno-plt -O3" \
+    "$(KISS_FLAGS_FILE=$tmpdir/kiss_flags BUILD_CLASS_MEM_KB=$MEM BUILD_CLASS_NPROC=$NP "$tool" medium cflags alpha)"
+check "lote aplica a otro paquete" \
+    "-O2 -pipe -march=native -mtune=native -fno-plt" \
+    "$(KISS_FLAGS_FILE=$tmpdir/kiss_flags BUILD_CLASS_MEM_KB=$MEM BUILD_CLASS_NPROC=$NP "$tool" medium cflags beta)"
+check "paquete fuera de lote no cambia" \
+    "-O2 -pipe -march=native -mtune=native" \
+    "$(KISS_FLAGS_FILE=$tmpdir/kiss_flags BUILD_CLASS_MEM_KB=$MEM BUILD_CLASS_NPROC=$NP "$tool" medium cflags gamma)"
+check "rustflags por lote" "-C target-cpu=native" \
+    "$(KISS_FLAGS_FILE=$tmpdir/kiss_flags BUILD_CLASS_MEM_KB=$MEM BUILD_CLASS_NPROC=$NP "$tool" heavy rustflags alpha)"
+check "goamd64 por lote" "v3" \
+    "$(KISS_FLAGS_FILE=$tmpdir/kiss_flags BUILD_CLASS_MEM_KB=$MEM BUILD_CLASS_NPROC=$NP "$tool" medium goamd64 beta)"
+env_pkg=$(KISS_FLAGS_FILE=$tmpdir/kiss_flags BUILD_CLASS_MEM_KB=$MEM BUILD_CLASS_NPROC=$NP "$tool" medium env alpha)
+check "env exporta RUSTFLAGS del lote" \
+    'export RUSTFLAGS="-C target-cpu=native"' \
+    "$(printf '%s\n' "$env_pkg" | grep '^export RUSTFLAGS=')"
+check "env exporta GOAMD64 del lote" \
+    'export GOAMD64="v3"' \
+    "$(printf '%s\n' "$env_pkg" | grep '^export GOAMD64=')"
+check "env de python conserva LDFLAGS base y agrega el extra" \
+    '-fuse-ld=lld -Wl,--threads=4 -Wl,-O2 -Wl,-s -Wl,-Bsymbolic-functions' \
+    "$(KISS_FLAGS_FILE=$tmpdir/kiss_flags BUILD_CLASS_MEM_KB=$MEM BUILD_CLASS_NPROC=$NP "$tool" medium ldflags python)"
+
+printf 'python campo-invalido -O3\n' > "$tmpdir/bad_flags"
+rc=0; KISS_FLAGS_FILE=$tmpdir/bad_flags BUILD_CLASS_MEM_KB=$MEM BUILD_CLASS_NPROC=$NP "$tool" medium cflags python >/dev/null 2>&1 || rc=$?
+check "campo invalido en kiss_flags sale con 2" 2 "$rc"
+rc=0; KISS_FLAGS_FILE=$tmpdir/no-existe BUILD_CLASS_MEM_KB=$MEM BUILD_CLASS_NPROC=$NP "$tool" medium cflags python >/dev/null 2>&1 || rc=$?
+check "KISS_FLAGS_FILE inexistente sale con 2" 2 "$rc"
+
 if [ "$fail" -eq 0 ]; then
     echo "build-class: todas las pruebas pasan"
 else
