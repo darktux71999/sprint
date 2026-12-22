@@ -207,6 +207,9 @@ case $field in
         printf 'export LDFLAGS="%s"\n' "$ldflags"
         [ -z "$rustflags" ] || printf 'export RUSTFLAGS="%s"\n' "$rustflags"
         [ -z "$goamd64" ] || printf 'export GOAMD64="%s"\n' "$goamd64"
+        printf 'export KISS_JOBS="%s"\n' "$jobs"
+        printf 'export CMAKE_BUILD_PARALLEL_LEVEL="%s"\n' "$jobs"
+        printf 'export CARGO_BUILD_JOBS="%s"\n' "$jobs"
         printf 'export MAKEFLAGS="%s"\n' "$makeflags"
         ;;
     *)

@@ -77,6 +77,15 @@ check "env exporta LDFLAGS con el valor del campo" \
 check "env exporta MAKEFLAGS con el valor del campo" \
     "export MAKEFLAGS=\"$(BUILD_CLASS_MEM_KB=$MEM BUILD_CLASS_NPROC=$NP "$tool" medium makeflags)\"" \
     "$(printf '%s\n' "$env_out" | grep '^export MAKEFLAGS=')"
+check "env exporta KISS_JOBS con el valor de jobs" \
+    "export KISS_JOBS=\"$(BUILD_CLASS_MEM_KB=$MEM BUILD_CLASS_NPROC=$NP "$tool" medium jobs)\"" \
+    "$(printf '%s\n' "$env_out" | grep '^export KISS_JOBS=')"
+check "env exporta CMAKE_BUILD_PARALLEL_LEVEL con el valor de jobs" \
+    "export CMAKE_BUILD_PARALLEL_LEVEL=\"$(BUILD_CLASS_MEM_KB=$MEM BUILD_CLASS_NPROC=$NP "$tool" medium jobs)\"" \
+    "$(printf '%s\n' "$env_out" | grep '^export CMAKE_BUILD_PARALLEL_LEVEL=')"
+check "env exporta CARGO_BUILD_JOBS con el valor de jobs" \
+    "export CARGO_BUILD_JOBS=\"$(BUILD_CLASS_MEM_KB=$MEM BUILD_CLASS_NPROC=$NP "$tool" medium jobs)\"" \
+    "$(printf '%s\n' "$env_out" | grep '^export CARGO_BUILD_JOBS=')"
 
 # Errores de uso: clase o campo desconocidos -> salida 2.
 rc=0; "$tool" no-such-class jobs >/dev/null 2>&1 || rc=$?
