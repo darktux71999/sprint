@@ -1,0 +1,15 @@
+#!/bin/sh -e
+# Linux 7.4 monolítico con configuración podada para el Xeon E5-2640 v3
+# (nouveau/Intel IOMMU/ext4/zram). El toolchain de KISS es LLVM (no hay GNU
+# as), así que se compila con LLVM=1 + LLVM_IAS=1. La config activa
+# CONFIG_X86_NATIVE_CPU (-march=native): construir en el Xeon para que el
+# binario sea nativo de esa CPU. CONFIG_MODULES no está activo.
+
+cp config .config
+
+make LLVM=1 LLVM_IAS=1 olddefconfig
+make LLVM=1 LLVM_IAS=1 -j"${KISS_JOBS:-$(nproc)}" bzImage
+
+install -Dm644 arch/x86/boot/bzImage "$1/boot/vmlinuz-$2-xeon"
+install -Dm644 System.map "$1/boot/System.map-$2-xeon"
+install -Dm644 .config "$1/boot/config-$2-xeon"
