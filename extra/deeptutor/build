@@ -16,7 +16,10 @@ V="$2"
 # --only-binary=pymupdf: PyMuPDF 2.x no publica wheel musl y su sdist no
 # compila aqui (usa "ld -r -b binary", que lld no soporta). Con la restriccion
 # pip elige la ultima 1.x con wheel cp310-abi3-musllinux_1_2_x86_64.
+# deeptutor 1.7.x declara Requires-Python <3.15, pero las dependencias
+# resuelven wheels cp315/abi3; forzar la instalacion bajo Python 3.15.
 python3 -s -m pip install \
+    --ignore-requires-python \
     --prefix="$DIST" \
     --only-binary=pymupdf \
     --no-warn-script-location \
