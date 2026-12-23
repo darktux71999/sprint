@@ -4,8 +4,10 @@
 # as), así que se compila con LLVM=1 + LLVM_IAS=1. La optimización de CPU va
 # por KCFLAGS explícitos en vez de CONFIG_X86_NATIVE_CPU: con distcc,
 # -march=native se resolvería en la CPU del worker remoto. En clang 23,
-# -march=haswell -mtune=haswell -maes activa las mismas instrucciones/macros
-# que -march=native en este Xeon. CONFIG_MODULES no está activo.
+# -march=haswell -mtune=haswell activa las mismas instrucciones/macros
+# que -march=native en este Xeon. No agregar -maes: en clang, -maes
+# después de -mno-sse vuelve a habilitar SSE/XMM en el kernel.
+# CONFIG_MODULES no está activo.
 #
 # Compilación distribuida opcional:
 #   KERNEL_DISTCC=1
@@ -17,7 +19,7 @@
 # información de macros de los headers, clang emite warnings que -Werror
 # convierte en errores. En modo distcc se añade -w para evitarlo.
 
-KCFLAGS="-march=haswell -mtune=haswell -maes"
+KCFLAGS="-march=haswell -mtune=haswell"
 
 run_make() {
     if [ -n "${KERNEL_DISTCC:-}" ]; then
