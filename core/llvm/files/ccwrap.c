@@ -349,7 +349,7 @@ int main(int argc, char **argv)
             oom();
         size_t k = 0;
         distcc_argv[k++] = (char *)distcc_path;
-        distcc_argv[k++] = argv[1];
+        distcc_argv[k++] = (char *)compiler;
         if (inject_target) {
             distcc_argv[k++] = "-target";
             distcc_argv[k++] = (char *)target;

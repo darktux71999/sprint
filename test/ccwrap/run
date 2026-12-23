@@ -96,7 +96,7 @@ FAKE_DISTCC_ARGS=$dargs FAKE_DISTCC_EXIT=0 CCWRAP_DISTCC=$tmpdir/fakedistcc \
     CCWRAP_DISTCC_TARGET=x86_64-pc-linux-musl CCWRAP_LOG=$log CCWRAP_TAG=distcc \
     "$tmpdir/ccwrap" "$tmpdir/fakecc" -c foo.c -o foo.o || rc=$?
 check "distcc propaga exit 0" 0 "$rc"
-check "distcc recibe el compilador" "$tmpdir/fakecc" "$(sed -n '1p' "$dargs")"
+check "distcc recibe el compilador por basename" "fakecc" "$(sed -n '1p' "$dargs")"
 check "distcc recibe -target inyectado" "-target" "$(sed -n '2p' "$dargs")"
 check "distcc recibe el triple musl" "x86_64-pc-linux-musl" "$(sed -n '3p' "$dargs")"
 
