@@ -89,11 +89,16 @@ cleanup() {
         echo 0 > "$CG/cgroup.freeze" 2>/dev/null || true
         [ -n "$cmd" ] && kill -CONT "$cmd" 2>/dev/null || true
     }
+    # Salir del cgroup antes de borrarlo: rmdir falla mientras quede un proceso.
+    { echo $$ > "$base/cgroup.procs"; } 2>/dev/null || true
     rmdir "$CG" 2>/dev/null || true
 }
 trap cleanup EXIT INT TERM
 
-echo $$ > "$CG/cgroup.procs"
+if ! { echo $$ > "$CG/cgroup.procs"; } 2>/dev/null; then
+    echo "cbuild: no pude entrar a $CG (el proceso esta fuera de $base); ejecuta como root o desde una sesion ya ubicada en $base" >&2
+    exit 1
+fi
 "$@" &
 cmd=$!
 
