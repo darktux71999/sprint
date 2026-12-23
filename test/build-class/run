@@ -4,6 +4,10 @@
 
 set -e
 
+# El entorno de build (chroot/.mkshrc) puede exportar RUSTFLAGS/GOAMD64;
+# estas pruebas deben ser herméticas y partir sin flags previos.
+unset RUSTFLAGS GOAMD64 KISS_FLAGS_FILE
+
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 tool="$here/../../tools/build-class.sh"
 fail=0
