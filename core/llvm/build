@@ -84,7 +84,7 @@ CCWRAP_BIN=
 configure() {
     launcher_args=
     if [ -n "$CCWRAP_BIN" ]; then
-        launcher_args="-DCMAKE_C_COMPILER_LAUNCHER=$CCWRAP_BIN -DCMAKE_CXX_COMPILER_LAUNCHER=$CCWRAP_BIN"
+        launcher_args="-DCMAKE_C_COMPILER_LAUNCHER=$CCWRAP_BIN -DCMAKE_CXX_COMPILER_LAUNCHER=$CCWRAP_BIN -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON"
     fi
     cmake -G Ninja -S "$SRC_ROOT/llvm" \
         -DCMAKE_C_FLAGS="$base_cflags $EXTRA_C_FLAGS" \
