@@ -14,8 +14,17 @@ EOF
 export CFLAGS="$CFLAGS -fno-semantic-interposition"
 export LDFLAGS="$LDFLAGS -fno-semantic-interposition"
 
-patch -p1 < python3-always-pip.patch
-patch -p1 < python3-openssl4.patch
+for patch in \
+    python3-always-pip.patch \
+    python3-openssl4.patch \
+    musl-find_library.patch \
+    posixmodule-nodev.patch \
+    sched.patch \
+    strictoverfl0w.patch
+do
+    echo "aplicando: $patch"
+    patch -p1 < "$patch"
+done
 
 ./configure \
     --prefix=/usr \
