@@ -4,6 +4,7 @@ export DESTDIR="$1"
 
 # libclc 23.x: un triple por pasada (cports). El host usa rusticl de mesa,
 # que necesita los targets spirv; se construyen todos los triples soportados.
+ver=${2%% *}
 cd libclc
 for trip in \
     amdgcn-amd-amdhsa-llvm \
@@ -20,3 +21,11 @@ do
     cmake --build   "build-$trip"
     cmake --install "build-$trip"
 done
+
+# mesa espera estos enlaces y el .pc de libclc (cports).
+ln -sf spirv32-unknown-unknown/libclc.spv \
+    "$1/usr/share/clc/spirv-mesa3d-.spv"
+ln -sf spirv64-unknown-unknown/libclc.spv \
+    "$1/usr/share/clc/spirv64-mesa3d-.spv"
+install -d "$1/usr/share/pkgconfig"
+sed "s/@VERSION@/$ver/g" libclc.pc > "$1/usr/share/pkgconfig/libclc.pc"
