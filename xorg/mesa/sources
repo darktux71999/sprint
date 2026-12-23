@@ -1,4 +1,4 @@
-https://archive.mesa3d.org/mesa-26.3.2.tar.xz
+https://archive.mesa3d.org/mesa-26.3.3.tar.xz
 patches/0002-nvc0-clear-video-tiles.patch
 patches/0005-vl-compositor-interlaced-dst.patch
 patches/0006-vl-compositor-rgb-to-yuv-interlaced.patch
