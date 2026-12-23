@@ -79,8 +79,13 @@ fi
 EXTRA_C_FLAGS=
 EXTRA_CXX_FLAGS=
 EXTRA_LD_FLAGS=
+CCWRAP_BIN=
 
 configure() {
+    launcher_args=
+    if [ -n "$CCWRAP_BIN" ]; then
+        launcher_args="-DCMAKE_C_COMPILER_LAUNCHER=$CCWRAP_BIN -DCMAKE_CXX_COMPILER_LAUNCHER=$CCWRAP_BIN"
+    fi
     cmake -G Ninja -S "$SRC_ROOT/llvm" \
         -DCMAKE_C_FLAGS="$base_cflags $EXTRA_C_FLAGS" \
         -DCMAKE_CXX_FLAGS="$base_cxxflags $EXTRA_CXX_FLAGS" \
@@ -138,6 +143,7 @@ configure() {
         -DCOMPILER_RT_BUILD_MEMPROF=OFF \
         -DCOMPILER_RT_BUILD_CTX_PROFILE=OFF \
         -DCOMPILER_RT_BUILD_PROFILE=ON \
+        $launcher_args \
         -Wno-dev \
         "$@"
 }
@@ -193,6 +199,25 @@ BUILD_DIR="$BUILD_ROOT/$VERSION_TAG"
 TRAIN_DIR="$BUILD_DIR/train"
 mkdir -p "$BUILD_DIR"
 cd "$BUILD_DIR"
+
+# Compilacion distribuida opcional con distcc:
+#   LLVM_DISTCC=1
+#   LLVM_DISTCC_PATH=/ruta/a/distcc   (por defecto: distcc en PATH)
+#   LLVM_DISTCC_TARGET=x86_64-pc-linux-musl (target explicito de clang)
+# El lanzador es ccwrap.c (incluido en sources): expande @response files,
+# inyecta -target musl y deja locales enlaces, preprocesado, PGO, LTO y
+# -march/-mtune=native. Con LLVM_PGO=1 las pasadas de perfil no se
+# distribuyen (distcc las fuerza locales); para distribuir usar build normal.
+if [ -n "${LLVM_DISTCC:-}" ]; then
+    if [ "${LLVM_PGO:-0}" = 1 ]; then
+        echo "AVISO: LLVM_PGO=1 usa -fprofile-*; distcc no distribuye esas pasadas" >&2
+    fi
+    CCWRAP_BIN="$BUILD_DIR/ccwrap"
+    "$CC" -O2 -Wall -Wextra -o "$CCWRAP_BIN" "$SRC_ROOT/ccwrap.c"
+    export CCWRAP_DISTCC="${LLVM_DISTCC_PATH:-distcc}"
+    export CCWRAP_DISTCC_TARGET="${LLVM_DISTCC_TARGET:-x86_64-pc-linux-musl}"
+    echo "-> distcc: $CCWRAP_DISTCC (target $CCWRAP_DISTCC_TARGET, launcher $CCWRAP_BIN)"
+fi
 
 if [ "${LLVM_PGO:-0}" = 1 ]; then
     # PGO con la interfaz de clang: -fprofile-generate escribe .profraw,

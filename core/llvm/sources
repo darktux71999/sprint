@@ -26,3 +26,4 @@ patches/0027-fix-scan-build.patch
 patches/0028-libcxx-default-to-type-2.patch
 files/c89
 files/c99
+files/ccwrap.c
