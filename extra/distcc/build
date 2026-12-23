@@ -1,0 +1,20 @@
+#!/bin/sh -e
+
+./configure \
+    --prefix=/usr \
+    --sysconfdir=/etc \
+    --mandir=/usr/share/man \
+    --with-included-popt \
+    --without-libiberty \
+    --without-avahi \
+    --disable-pump-mode \
+    --disable-Werror
+
+make
+make DESTDIR="$1" install
+
+# Configuracion de ejemplo de RedHat/Debian, no aplica en KISS.
+rm -rf "$1/etc/default"
+
+install -Dm755 distccd.run "$1/etc/sv/distccd/run"
+ln -sf /run/runit/supervise.distccd "$1/etc/sv/distccd/supervise"

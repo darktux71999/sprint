@@ -1,0 +1,9 @@
+#!/bin/sh
+# distccd para builds distribuidos en la LAN (192.168.1.0/24).
+# El servicio no se habilita automaticamente; para usarlo:
+#   ln -s /etc/sv/distccd /var/service/distccd
+# Ajustar DISTCCD_JOBS si hace falta (por defecto: nproc).
+exec distccd --no-detach --listen 0.0.0.0 \
+    --allow 192.168.1.0/24 --allow 127.0.0.1 \
+    --jobs "${DISTCCD_JOBS:-$(nproc 2>/dev/null || echo 4)}" \
+    --nice 10 --user nobody --enable-tcp-insecure --log-stderr 2>&1
