@@ -1,13 +1,43 @@
 #!/bin/sh -e
 # Linux 7.4 monolítico con configuración podada para el Ryzen de sprint.
 # El toolchain de KISS es LLVM (no hay GNU as), así que se compila con
-# LLVM=1 + LLVM_IAS=1. La config activa CONFIG_X86_NATIVE_CPU (-march=native)
-# y no usa LTO. CONFIG_MODULES no está activo: no hay módulos que instalar.
+# LLVM=1 + LLVM_IAS=1. La optimización de CPU va por KCFLAGS explícitos en
+# vez de CONFIG_X86_NATIVE_CPU: con distcc, -march=native se resolvería en
+# la CPU del worker remoto. En clang 23, -march=znver1 -mtune=znver1 activa
+# las mismas instrucciones/macros que -march=native en este Ryzen.
+# No usa LTO. CONFIG_MODULES no está activo: no hay módulos que instalar.
+#
+# Compilación distribuida opcional:
+#   KERNEL_DISTCC=1
+#   KERNEL_DISTCC_PATH=/ruta/a/distcc   (por defecto: distcc en PATH)
+#   KERNEL_DISTCC_CC=clang              (por defecto: clang)
+#   KERNEL_JOBS=N                       (por defecto: nproc en modo distcc;
+#                                        KISS_JOBS en compilación local)
+# distcc preprocesa localmente y compila el .i en remoto; al perder la
+# información de macros de los headers, clang emite warnings que -Werror
+# convierte en errores. En modo distcc se añade -w para evitarlo.
+
+KCFLAGS="-march=znver1 -mtune=znver1"
+
+run_make() {
+    if [ -n "${KERNEL_DISTCC:-}" ]; then
+        make LLVM=1 LLVM_IAS=1 \
+            CC="${KERNEL_DISTCC_PATH:-distcc} ${KERNEL_DISTCC_CC:-clang}" \
+            KCFLAGS="$KCFLAGS -w" "$@"
+    else
+        make LLVM=1 LLVM_IAS=1 KCFLAGS="$KCFLAGS" "$@"
+    fi
+}
+
+jobs=${KERNEL_JOBS:-${KISS_JOBS:-$(nproc)}}
+if [ -n "${KERNEL_DISTCC:-}" ] && [ -z "${KERNEL_JOBS:-}" ]; then
+    jobs=$(nproc)
+fi
 
 cp config .config
 
-make LLVM=1 LLVM_IAS=1 olddefconfig
-make LLVM=1 LLVM_IAS=1 -j"${KISS_JOBS:-$(nproc)}" bzImage
+run_make olddefconfig
+run_make -j"$jobs" bzImage
 
 install -Dm644 arch/x86/boot/bzImage "$1/boot/vmlinuz-$2-ryzen"
 install -Dm644 System.map "$1/boot/System.map-$2-ryzen"
