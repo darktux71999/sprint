@@ -29,6 +29,12 @@ printf '%s\n' "$@" > "$FAKE_ARGS"
 exit "${FAKE_EXIT:-0}"
 EOF
 chmod +x "$tmpdir/fakecc"
+cat > "$tmpdir/fakedistcc" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$@" > "$FAKE_DISTCC_ARGS"
+exit "${FAKE_DISTCC_EXIT:-0}"
+EOF
+chmod +x "$tmpdir/fakedistcc"
 
 log="$tmpdir/log.tsv"
 args="$tmpdir/args"
@@ -81,6 +87,51 @@ check "compila de verdad con el compilador del sistema" 0 "$rc"
 [ -f "$tmpdir/t.o" ]
 check "genera el objeto con el wrapper" 0 "$?"
 check "clasifica el compile real" compile "$(cut -f2 "$log" | tail -1)"
+
+# Modo distcc: despacho remoto, expansion de @rsp y filtros locales.
+dargs="$tmpdir/dargs"
+rc=0
+rm -f "$dargs"
+FAKE_DISTCC_ARGS=$dargs FAKE_DISTCC_EXIT=0 CCWRAP_DISTCC=$tmpdir/fakedistcc \
+    CCWRAP_DISTCC_TARGET=x86_64-pc-linux-musl CCWRAP_LOG=$log CCWRAP_TAG=distcc \
+    "$tmpdir/ccwrap" "$tmpdir/fakecc" -c foo.c -o foo.o || rc=$?
+check "distcc propaga exit 0" 0 "$rc"
+check "distcc recibe el compilador" "$tmpdir/fakecc" "$(sed -n '1p' "$dargs")"
+check "distcc recibe -target inyectado" "-target" "$(sed -n '2p' "$dargs")"
+check "distcc recibe el triple musl" "x86_64-pc-linux-musl" "$(sed -n '3p' "$dargs")"
+
+rc=0
+rm -f "$dargs"
+FAKE_DISTCC_ARGS=$dargs FAKE_DISTCC_EXIT=0 CCWRAP_DISTCC=$tmpdir/fakedistcc \
+    CCWRAP_DISTCC_TARGET=x86_64-pc-linux-musl CCWRAP_LOG=$log CCWRAP_TAG=distcc \
+    "$tmpdir/ccwrap" "$tmpdir/fakecc" "@$tmpdir/args.rsp" || rc=$?
+check "distcc compila con @rsp expandido" 0 "$rc"
+grep -Fx -- '-c' "$dargs" >/dev/null
+check "distcc recibe -c expandido" 0 "$?"
+if grep -Fx -- "@$tmpdir/args.rsp" "$dargs" >/dev/null; then
+    unexpanded=1
+else
+    unexpanded=0
+fi
+check "distcc no recibe @rsp sin expandir" 0 "$unexpanded"
+
+rm -f "$dargs" "$args"
+rc=0
+FAKE_ARGS=$args FAKE_EXIT=0 FAKE_DISTCC_ARGS=$dargs \
+    CCWRAP_DISTCC=$tmpdir/fakedistcc CCWRAP_LOG=$log CCWRAP_TAG=pgo \
+    "$tmpdir/ccwrap" "$tmpdir/fakecc" -fprofile-generate -c foo.c -o foo.o || rc=$?
+check "PGO queda local con distcc configurado" 0 "$rc"
+if [ -f "$args" ] && [ ! -f "$dargs" ]; then local_ok=0; else local_ok=1; fi
+check "PGO no llama a distcc" 0 "$local_ok"
+
+rm -f "$dargs" "$args"
+rc=0
+FAKE_ARGS=$args FAKE_EXIT=0 FAKE_DISTCC_ARGS=$dargs \
+    CCWRAP_DISTCC=$tmpdir/fakedistcc CCWRAP_LOG=$log CCWRAP_TAG=link \
+    "$tmpdir/ccwrap" "$tmpdir/fakecc" foo.o -o foo || rc=$?
+check "enlace queda local con distcc configurado" 0 "$rc"
+if [ -f "$args" ] && [ ! -f "$dargs" ]; then local_ok=0; else local_ok=1; fi
+check "enlace no llama a distcc" 0 "$local_ok"
 
 if [ "$fail" -eq 0 ]; then
     echo "ccwrap: todas las pruebas pasan"

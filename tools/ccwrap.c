@@ -1,13 +1,12 @@
 /*
- * ccwrap: envoltorio mínimo de compilador para perfilado de builds.
+ * ccwrap: envoltorio mínimo de compilador para perfilado y distcc.
  *
  * Uso:
  *   ccwrap <compilador-real> [argumentos...]
  *
  * Se puede usar como lanzador de CMake (CMAKE_C_COMPILER_LAUNCHER) o en
- * variables como CC="ccwrap clang". Pasa argv sin tocarlo (incluidos los
- * response files @archivo) al compilador real y, si CCWRAP_LOG está definido,
- * agrega una línea TSV por invocación:
+ * variables como CC="ccwrap clang". Pasa argv al compilador real y, si
+ * CCWRAP_LOG está definido, agrega una línea TSV por invocación:
  *
  *   tag  kind  compiler  wall_ms  user_ms  sys_ms  maxrss_kb  exit
  *
@@ -15,9 +14,22 @@
  * kind es compile | preprocess | link | other. Se usa fork + execvp + wait4
  * para obtener ru_utime, ru_stime y ru_maxrss (KB en Linux) sin depender de
  * herramientas externas.
+ *
+ * Modo distcc:
+ *   CCWRAP_DISTCC=/ruta/a/distcc
+ *   CCWRAP_DISTCC_TARGET=x86_64-pc-linux-musl   (opcional)
+ *
+ * Si CCWRAP_DISTCC está definido, las compilaciones (-c) que no sean PGO,
+ * LTO ni -march/-mtune=native se envían a distcc. Los response files @archivo
+ * se expanden antes de llamar a distcc (distcc compilado sin libiberty no
+ * los entiende); los enlaces, preprocesado y flags de perfilado/LTO quedan
+ * locales. Si se indica CCWRAP_DISTCC_TARGET y el compilador no lleva ya
+ * -target/--target, se agrega el target explícito para que clang no quede
+ * con el triple GNU que distcc agrega por defecto.
  */
 
 #define _GNU_SOURCE
+#include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -30,50 +42,222 @@
 #include <time.h>
 #include <unistd.h>
 
+struct argvec {
+    char **v;
+    size_t n;
+    size_t cap;
+};
+
+static void oom(void)
+{
+    fprintf(stderr, "ccwrap: sin memoria\n");
+    exit(1);
+}
+
+static void av_push(struct argvec *a, char *s)
+{
+    if (a->n + 2 > a->cap) {
+        size_t ncap = a->cap ? a->cap * 2 : 32;
+        char **nv = realloc(a->v, ncap * sizeof(*nv));
+        if (!nv)
+            oom();
+        a->v = nv;
+        a->cap = ncap;
+    }
+    a->v[a->n++] = s;
+    a->v[a->n] = NULL;
+}
+
+static void av_push_dup(struct argvec *a, const char *s)
+{
+    char *d = strdup(s);
+    if (!d)
+        oom();
+    av_push(a, d);
+}
+
 static int is_flag(const char *arg, const char *flag)
 {
     return strcmp(arg, flag) == 0;
 }
 
-/* Revisa un response file @archivo buscando -c/-S/-E/-o sin expandir argv. */
-static void scan_response_file(const char *path, int *has_compile,
-                               int *has_preprocess, int *has_output)
+static int arg_is_local_only(const char *arg)
+{
+    if (strncmp(arg, "-fprofile-", 10) == 0)
+        return 1;
+    if (strncmp(arg, "-flto", 5) == 0)
+        return 1;
+    if (is_flag(arg, "--coverage") || is_flag(arg, "-ftest-coverage"))
+        return 1;
+    if (is_flag(arg, "-march=native") || is_flag(arg, "-mtune=native"))
+        return 1;
+    if (is_flag(arg, "-E") || is_flag(arg, "-S"))
+        return 1;
+    return 0;
+}
+
+static int has_target_arg(int n, char **args)
+{
+    for (int i = 0; i < n; i++) {
+        if (is_flag(args[i], "-target") ||
+            strncmp(args[i], "--target=", 9) == 0 ||
+            strncmp(args[i], "-target=", 8) == 0)
+            return 1;
+    }
+    return 0;
+}
+
+static int read_response_tokens(const char *path, struct argvec *out,
+                                int depth);
+
+static void push_token_or_response(struct argvec *out, const char *tok,
+                                   int depth)
+{
+    if (tok[0] == '@' && tok[1] != '\0' && depth < 4) {
+        if (read_response_tokens(tok + 1, out, depth + 1) == 0)
+            return;
+    }
+    av_push_dup(out, tok);
+}
+
+static int read_response_tokens(const char *path, struct argvec *out,
+                                int depth)
 {
     FILE *f = fopen(path, "r");
     if (!f)
-        return;
+        return -1;
 
-    char line[4096];
-    while (fgets(line, sizeof(line), f)) {
-        char *save = NULL;
-        for (char *tok = strtok_r(line, " \t\r\n", &save); tok;
-             tok = strtok_r(NULL, " \t\r\n", &save)) {
-            if (is_flag(tok, "-c") || is_flag(tok, "-S"))
-                *has_compile = 1;
-            else if (is_flag(tok, "-E"))
-                *has_preprocess = 1;
-            else if (is_flag(tok, "-o"))
-                *has_output = 1;
+    char *buf = NULL;
+    size_t len = 0, cap = 0;
+    int in_token = 0, in_single = 0, in_double = 0, esc = 0;
+    int c;
+
+    while ((c = fgetc(f)) != EOF) {
+        if (esc) {
+            if (len + 2 > cap) {
+                cap = cap ? cap * 2 : 64;
+                buf = realloc(buf, cap);
+                if (!buf)
+                    oom();
+            }
+            buf[len++] = (char)c;
+            in_token = 1;
+            esc = 0;
+            continue;
         }
+        if (c == '\\' && !in_single) {
+            esc = 1;
+            in_token = 1;
+            continue;
+        }
+        if (in_single) {
+            if (c == '\'')
+                in_single = 0;
+            else {
+                if (len + 2 > cap) {
+                    cap = cap ? cap * 2 : 64;
+                    buf = realloc(buf, cap);
+                    if (!buf)
+                        oom();
+                }
+                buf[len++] = (char)c;
+            }
+            in_token = 1;
+            continue;
+        }
+        if (in_double) {
+            if (c == '"')
+                in_double = 0;
+            else {
+                if (len + 2 > cap) {
+                    cap = cap ? cap * 2 : 64;
+                    buf = realloc(buf, cap);
+                    if (!buf)
+                        oom();
+                }
+                buf[len++] = (char)c;
+            }
+            in_token = 1;
+            continue;
+        }
+        if (isspace(c)) {
+            if (in_token) {
+                if (len + 1 > cap) {
+                    cap = cap ? cap * 2 : 64;
+                    buf = realloc(buf, cap);
+                    if (!buf)
+                        oom();
+                }
+                buf[len] = '\0';
+                push_token_or_response(out, buf, depth);
+                len = 0;
+                in_token = 0;
+            }
+            continue;
+        }
+        if (c == '\'') {
+            in_single = 1;
+            in_token = 1;
+            continue;
+        }
+        if (c == '"') {
+            in_double = 1;
+            in_token = 1;
+            continue;
+        }
+        if (len + 2 > cap) {
+            cap = cap ? cap * 2 : 64;
+            buf = realloc(buf, cap);
+            if (!buf)
+                oom();
+        }
+        buf[len++] = (char)c;
+        in_token = 1;
     }
+
+    if (in_token) {
+        if (len + 1 > cap) {
+            cap = cap ? cap * 2 : 64;
+            buf = realloc(buf, cap);
+            if (!buf)
+                oom();
+        }
+        buf[len] = '\0';
+        push_token_or_response(out, buf, depth);
+    }
+
+    free(buf);
     fclose(f);
+    return 0;
 }
 
-static const char *classify(int argc, char **argv)
+/* Expande los @archivo de argv[2..]. Devuelve 0 si pudo con todos. */
+static int expand_args(int argc, char **argv, struct argvec *out)
+{
+    int ok = 1;
+    for (int i = 2; i < argc; i++) {
+        if (argv[i][0] == '@' && argv[i][1] != '\0') {
+            if (read_response_tokens(argv[i] + 1, out, 0) == 0)
+                continue;
+            ok = 0;
+        }
+        av_push_dup(out, argv[i]);
+    }
+    return ok;
+}
+
+static const char *classify_args(int n, char **args)
 {
     int has_compile = 0, has_preprocess = 0, has_output = 0;
 
-    for (int i = 2; i < argc; i++) {
-        const char *arg = argv[i];
+    for (int i = 0; i < n; i++) {
+        const char *arg = args[i];
         if (is_flag(arg, "-c") || is_flag(arg, "-S"))
             has_compile = 1;
         else if (is_flag(arg, "-E"))
             has_preprocess = 1;
         else if (is_flag(arg, "-o"))
             has_output = 1;
-        else if (arg[0] == '@' && arg[1] != '\0')
-            scan_response_file(arg + 1, &has_compile, &has_preprocess,
-                               &has_output);
     }
 
     if (has_compile)
@@ -135,8 +319,45 @@ int main(int argc, char **argv)
     const char *tag = getenv("CCWRAP_TAG");
     if (!tag || !*tag)
         tag = "-";
-    const char *kind = classify(argc, argv);
     const char *compiler = base_name(argv[1]);
+
+    struct argvec expanded = {0};
+    int expanded_ok = expand_args(argc, argv, &expanded);
+    const char *kind = classify_args((int)expanded.n, expanded.v);
+
+    const char *distcc_path = getenv("CCWRAP_DISTCC");
+    int use_distcc = 0;
+    if (distcc_path && *distcc_path && expanded_ok &&
+        strcmp(kind, "compile") == 0) {
+        use_distcc = 1;
+        for (size_t i = 0; i < expanded.n; i++) {
+            if (arg_is_local_only(expanded.v[i])) {
+                use_distcc = 0;
+                break;
+            }
+        }
+    }
+
+    char **distcc_argv = NULL;
+    if (use_distcc) {
+        const char *target = getenv("CCWRAP_DISTCC_TARGET");
+        int inject_target = target && *target &&
+                            !has_target_arg((int)expanded.n, expanded.v);
+        size_t total = 2 + (inject_target ? 2 : 0) + expanded.n + 1;
+        distcc_argv = calloc(total, sizeof(*distcc_argv));
+        if (!distcc_argv)
+            oom();
+        size_t k = 0;
+        distcc_argv[k++] = (char *)distcc_path;
+        distcc_argv[k++] = argv[1];
+        if (inject_target) {
+            distcc_argv[k++] = "-target";
+            distcc_argv[k++] = (char *)target;
+        }
+        for (size_t i = 0; i < expanded.n; i++)
+            distcc_argv[k++] = expanded.v[i];
+        distcc_argv[k] = NULL;
+    }
 
     struct timespec start, end;
     if (clock_gettime(CLOCK_MONOTONIC, &start) != 0) {
@@ -150,8 +371,12 @@ int main(int argc, char **argv)
         return 1;
     }
     if (pid == 0) {
-        execvp(argv[1], &argv[1]);
-        fprintf(stderr, "ccwrap: %s: %s\n", argv[1], strerror(errno));
+        if (use_distcc)
+            execvp(distcc_path, distcc_argv);
+        else
+            execvp(argv[1], &argv[1]);
+        fprintf(stderr, "ccwrap: %s: %s\n",
+                use_distcc ? distcc_path : argv[1], strerror(errno));
         _exit(127);
     }
 
@@ -177,5 +402,10 @@ int main(int argc, char **argv)
         code = 128 + WTERMSIG(status);
 
     write_log(tag, kind, compiler, elapsed_ms(&start, &end), &ru, code);
+
+    for (size_t i = 0; i < expanded.n; i++)
+        free(expanded.v[i]);
+    free(expanded.v);
+    free(distcc_argv);
     return code;
 }
